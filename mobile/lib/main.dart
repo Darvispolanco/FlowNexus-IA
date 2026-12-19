@@ -75,8 +75,8 @@ class _ChatScreenState extends State<ChatScreen> {
         _title = latest.title;
         _messages.addAll(latest.messages);
       }
-      _modelPath = await _brain.loadSavedModel();
-      _modelPath ??= await _brain.loadBundledModel();
+      _modelPath = await _brain.loadBundledModel();
+      _modelPath ??= await _brain.loadSavedModel();
     } catch (e) { _error = e.toString(); }
     if (mounted) setState(() => _loading = false);
   }
