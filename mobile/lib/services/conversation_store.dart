@@ -61,7 +61,7 @@ class ConversationStore {
     if (!await file.exists()) return _rebuildIndex();
     try {
       final value = _unpack(await file.readAsBytes());
-      if (value is! List) return await _rebuildIndex();
+      if (value is! List) throw const FormatException('Índice de memoria no válido.');
       return value.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on FormatException {
       return _rebuildIndex();
