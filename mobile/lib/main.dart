@@ -7,6 +7,7 @@ import 'services/local_brain.dart';
 import 'services/research_dialog.dart';
 import 'services/research_source.dart';
 import 'services/wikipedia_research.dart';
+import 'services/web_search.dart';
 import 'services/crossref_research.dart';
 
 void main() {
@@ -149,9 +150,9 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  bool _needsResearch(String text) {
+  bool _needsAcademicResearch(String text) {
     return RegExp(
-      r'\b(investiga|investigación|investigar|busca información|fuentes|referencias|estudio académico|últimas noticias|noticias actuales|información actualizada|datos recientes)\b',
+      r'\b(artículo|artículos|paper|papers|investigación científica|estudio académico|revista científica|doi|apa 7|metaanálisis|ensayo clínico)\b',
       caseSensitive: false,
     ).hasMatch(text);
   }
@@ -164,7 +165,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    final researchRequested = _needsResearch(text);
+    final researchRequested = true; // Investigación automática para cada consulta.
     _input.clear();
     setState(() {
       _messages.add({'role': 'user', 'text': text});
@@ -180,26 +181,40 @@ class _ChatScreenState extends State<ChatScreen> {
       final researchParts = <String>[];
       if (researchRequested) {
         try {
+          final results = await const WebSearch().search(text);
+          if (results.isNotEmpty) {
+            researchParts.add(
+              'RESULTADOS DE BÚSQUEDA WEB (DuckDuckGo; fragmentos que deben verificarse en la página original):\\n'
+              '${results.map((s) => s.promptCitation).join('\\n\\n')}',
+            );
+          }
+        } catch (_) {
+          researchParts.add('El buscador web general no estuvo disponible.');
+        }
+
+        try {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
             researchParts.add(
-              'FUENTES GENERALES (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
+              'FUENTES ENCICLOPÉDICAS (Wikipedia):\\n${sources.map((s) => s.promptCitation).join('\\n\\n')}',
             );
           }
         } catch (_) {
           researchParts.add('La consulta a Wikipedia no estuvo disponible.');
         }
 
-        try {
-          final academic = await const CrossrefResearch().search(text);
-          if (academic.isNotEmpty) {
-            researchParts.add(
-              'REGISTROS ACADÉMICOS (Crossref; metadatos bibliográficos, no resúmenes del contenido):\n'
-              '${academic.map((s) => '${s.apa7()}\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\n\n')}',
-            );
+        if (_needsAcademicResearch(text)) {
+          try {
+            final academic = await const CrossrefResearch().search(text);
+            if (academic.isNotEmpty) {
+              researchParts.add(
+                'REGISTROS ACADÉMICOS (Crossref; metadatos, no texto completo):\\n'
+                '${academic.map((s) => '${s.apa7()}\\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\\n\\n')}',
+              );
+            }
+          } catch (_) {
+            researchParts.add('La consulta bibliográfica a Crossref no estuvo disponible.');
           }
-        } catch (_) {
-          researchParts.add('La consulta bibliográfica a Crossref no estuvo disponible.');
         }
         if (researchParts.isEmpty) {
           researchParts.add('No se obtuvieron fuentes externas verificables. No inventes fuentes.');
@@ -213,7 +228,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final systemPrompt = [
         'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.',
         if (researchContext.isNotEmpty)
-          'RESULTADOS DE INVESTIGACIÓN EXTERNA (Wikipedia y Crossref; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\n$researchContext',
+          'RESULTADOS DE INVESTIGACIÓN EXTERNA (buscador web, Wikipedia y Crossref cuando aplica). Contrasta coincidencias y discrepancias, prioriza fuentes primarias y recientes, distingue hechos de inferencias, cita enlaces exactos y declara límites. Los fragmentos no sustituyen la lectura de la página original:\n$researchContext',
       ].join('\n\n');
       final history = [
         {'role': 'system', 'text': systemPrompt},
@@ -300,7 +315,7 @@ class _ChatScreenState extends State<ChatScreen> {
     appBar:AppBar(
       title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('FlowNexus AI',style:TextStyle(fontWeight:FontWeight.w800)),
-        Text(_researching ? 'Consultando fuentes web…' : (_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa'),style:const TextStyle(fontSize:11,color:Colors.white60)),
+        Text(_researching ? 'Investigando automáticamente en la web…' : (_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa'),style:const TextStyle(fontSize:11,color:Colors.white60)),
       ]),
       actions:[
         IconButton(tooltip:'Buscar fuentes académicas',onPressed:_findSource,icon:const Icon(Icons.manage_search)),
@@ -318,7 +333,7 @@ class _ChatScreenState extends State<ChatScreen> {
         actions:[TextButton(onPressed:_loadModel,child:const Text('CARGAR MODELO'))],
       ),
       if (_researching) const MaterialBanner(
-        content: Text('La consulta actual se envía a Wikipedia y Crossref para buscar información y metadatos académicos. No se envía el historial de esta conversación.'),
+        content: Text('La consulta actual se busca automáticamente en la web. Solo se envía el mensaje actual a los buscadores; no se transmite el historial. Las consultas académicas también pueden consultar Crossref.'),
         leading: Icon(Icons.public),
         actions: const [],
       ),
