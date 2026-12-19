@@ -15,7 +15,7 @@ arquitectura de inferencia local mediante modelos GGUF y llama.cpp.
 - Memoria aislada por conversación.
 - Archivos de conversación comprimidos sin pérdida.
 - Adaptación de recursos según la memoria disponible.
-- Investigación con fuentes identificables cuando exista conexión.
+- Búsqueda web automática en DuckDuckGo y Wikipedia; Crossref para consultas académicas.\n- Solo se envía el mensaje actual a los buscadores, no el historial privado.
 - Aprendizaje controlado: los datos privados no se convierten en información compartida.
 - Ninguna función se declara terminada sin pruebas.
 
