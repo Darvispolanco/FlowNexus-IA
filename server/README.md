@@ -39,13 +39,12 @@ Configura `FLOWNEXUS_ADMIN_TOKEN` como secreto de entorno del proveedor. No lo g
 
 ## Despliegue de prueba en Render
 
-El repositorio incluye `/render.yaml` para crear el servicio Docker, PostgreSQL y secretos generados:
+El repositorio incluye `render.yaml` para crear el servicio Docker, PostgreSQL y secretos generados:
 
 1. Inicia sesión en Render y abre **New → Blueprint**.
 2. Conecta el repositorio `Darvispolanco/FlowNexus-IA` y selecciona la rama `beta/neural-foundation`.
 3. Revisa los recursos detectados y confirma **Deploy Blueprint**.
-4. Cuando el despliegue termine, abre la URL `onrender.com` asignada y verifica `/health` y `/docs` (la documentación está desactivada en producción; usa `/health`).
-5. Copia la URL HTTPS pública en la compilación Android como `FLOWNEXUS_KNOWLEDGE_API` y `FLOWNEXUS_RESEARCH_API`.
+4. Cuando el despliegue termine, abre la URL HTTPS `onrender.com` asignada y verifica `/health`. Debe responder con `status: ok` y `database: ok`.
 
 **Importante sobre el nivel gratuito:** Render suspende servicios web inactivos y el servicio puede tardar aproximadamente un minuto en reactivarse. Su PostgreSQL gratuito expira a los 30 días, tiene límite de 1 GB y no incluye copias de seguridad. Esta configuración sirve para validar el despliegue, no para almacenar permanentemente el conocimiento de usuarios. Antes de una beta con usuarios reales, migra la base de datos a un plan persistente con copias de seguridad. No se configura ningún plan de pago automáticamente.
 

@@ -4,8 +4,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
-def _database_url() -> str:
-    value = os.getenv("DATABASE_URL", "sqlite:///./flownexus_knowledge.db")
+def _database_url(value: str | None = None) -> str:
+    value = value or os.getenv("DATABASE_URL", "sqlite:///./flownexus_knowledge.db")
     # Render supplies a PostgreSQL URL without SQLAlchemy's psycopg v3 driver
     # selector. The project installs psycopg v3, not psycopg2.
     if value.startswith("postgres://"):

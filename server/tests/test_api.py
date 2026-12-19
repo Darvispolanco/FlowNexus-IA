@@ -5,8 +5,21 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
+from app.database import Base, get_db, _database_url
 from app.main import app, _parse_duckduckgo
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("postgres://u:p@db:5432/app", "postgresql+psycopg://u:p@db:5432/app"),
+        ("postgresql://u:p@db:5432/app", "postgresql+psycopg://u:p@db:5432/app"),
+        ("sqlite:///./local.db", "sqlite:///./local.db"),
+    ],
+)
+def test_database_url_uses_installed_driver(raw, expected):
+    assert _database_url(raw) == expected
+
 
 @pytest.fixture()
 def client(monkeypatch):
