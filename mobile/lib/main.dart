@@ -184,8 +184,8 @@ class _ChatScreenState extends State<ChatScreen> {
           final results = await const WebSearch().search(text);
           if (results.isNotEmpty) {
             researchParts.add(
-              'RESULTADOS DE BÚSQUEDA WEB (DuckDuckGo; fragmentos que deben verificarse en la página original):\\n'
-              '${results.map((s) => s.promptCitation).join('\\n\\n')}',
+              'RESULTADOS DE BÚSQUEDA WEB (DuckDuckGo; fragmentos que deben verificarse en la página original):\n'
+              '${results.map((s) => s.promptCitation).join('\n\n')}',
             );
           }
         } catch (_) {
@@ -196,7 +196,7 @@ class _ChatScreenState extends State<ChatScreen> {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
             researchParts.add(
-              'FUENTES ENCICLOPÉDICAS (Wikipedia):\\n${sources.map((s) => s.promptCitation).join('\\n\\n')}',
+              'FUENTES ENCICLOPÉDICAS (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
             );
           }
         } catch (_) {
@@ -208,8 +208,8 @@ class _ChatScreenState extends State<ChatScreen> {
             final academic = await const CrossrefResearch().search(text);
             if (academic.isNotEmpty) {
               researchParts.add(
-                'REGISTROS ACADÉMICOS (Crossref; metadatos, no texto completo):\\n'
-                '${academic.map((s) => '${s.apa7()}\\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\\n\\n')}',
+                'REGISTROS ACADÉMICOS (Crossref; metadatos, no texto completo):\n'
+                '${academic.map((s) => '${s.apa7()}\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\n\n')}',
               );
             }
           } catch (_) {
