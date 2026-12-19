@@ -7,6 +7,7 @@ import 'services/local_brain.dart';
 import 'services/research_dialog.dart';
 import 'services/research_source.dart';
 import 'services/wikipedia_research.dart';
+import 'services/crossref_research.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -176,22 +177,37 @@ class _ChatScreenState extends State<ChatScreen> {
       await _save();
       if (!mounted) return;
 
-      var researchContext = '';
+      final researchParts = <String>[];
       if (researchRequested) {
         try {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
-            researchContext = sources.map((s) => s.promptCitation).join('\n\n');
-          } else {
-            researchContext = 'La búsqueda web no devolvió resultados verificables. No inventes fuentes.';
+            researchParts.add(
+              'FUENTES GENERALES (Wikipedia):\\n${sources.map((s) => s.promptCitation).join('\\n\\n')}',
+            );
           }
-        } catch (e) {
-          researchContext = 'La búsqueda web no estuvo disponible ($e). Indica que no se pudo verificar información externa y no inventes fuentes.';
-        } finally {
-          if (mounted) setState(() => _researching = false);
+        } catch (_) {
+          researchParts.add('La consulta a Wikipedia no estuvo disponible.');
         }
+
+        try {
+          final academic = await const CrossrefResearch().search(text);
+          if (academic.isNotEmpty) {
+            researchParts.add(
+              'REGISTROS ACADÉMICOS (Crossref; metadatos bibliográficos, no resúmenes del contenido):\\n'
+              '${academic.map((s) => '${s.apa7()}\\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\\n\\n')}',
+            );
+          }
+        } catch (_) {
+          researchParts.add('La consulta bibliográfica a Crossref no estuvo disponible.');
+        }
+        if (researchParts.isEmpty) {
+          researchParts.add('No se obtuvieron fuentes externas verificables. No inventes fuentes.');
+        }
+        if (mounted) setState(() => _researching = false);
       }
 
+      final researchContext = researchParts.join('\\n\\n');
       if (!mounted) return;
       setState(() => _messages.add({'role': 'assistant', 'text': ''}));
       final systemPrompt = [
