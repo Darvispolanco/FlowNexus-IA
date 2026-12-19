@@ -97,6 +97,20 @@ def _fingerprint(claim: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
+def _search_terms(query: str) -> list[str]:
+    stopwords = {
+        "que", "qué", "como", "cómo", "cual", "cuál", "cuando", "donde",
+        "quien", "quién", "para", "por", "con", "sin", "una", "uno",
+        "las", "los", "del", "sobre", "the", "and", "for", "with",
+        "what", "who", "when", "where", "how", "does", "are",
+    }
+    terms = [
+        term for term in re.findall(r"\\w{3,}", query.casefold())
+        if term not in stopwords
+    ]
+    return list(dict.fromkeys(terms))[:8] or [query.strip()]
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "flownexus-global-knowledge", "version": "0.1.0"}
