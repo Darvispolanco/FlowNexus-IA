@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'services/conversation_store.dart';
 import 'services/local_brain.dart';
 import 'services/research_dialog.dart';
+import 'services/research_source.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -182,6 +183,15 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  Future<void> _findSource() async {
+    final source = await showDialog<ResearchSource>(context: context, builder: (_) => const ResearchDialog());
+    if (source == null || !mounted) return;
+    final reference = source.apa7();
+    final previous = _input.text.trim();
+    _input.text = previous.isEmpty ? 'Analiza esta fuente: $reference' : '$previous\n\nFuente: $reference';
+    _input.selection = TextSelection.collapsed(offset: _input.text.length);
+  }
+
   Future<void> _showConversations() async {
     await showModalBottomSheet<void>(
       context:context,isScrollControlled:true,
@@ -225,7 +235,7 @@ class _ChatScreenState extends State<ChatScreen> {
         Text(_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa',style:const TextStyle(fontSize:11,color:Colors.white60)),
       ]),
       actions:[
-        IconButton(tooltip:'Buscar fuentes académicas',onPressed:()=>showDialog<void>(context:context,builder:(_)=>const ResearchDialog()),icon:const Icon(Icons.manage_search)),
+        IconButton(tooltip:'Buscar fuentes académicas',onPressed:_findSource,icon:const Icon(Icons.manage_search)),
         IconButton(tooltip:'Historial',onPressed:_showConversations,icon:const Icon(Icons.history)),
         IconButton(tooltip:'Exportar TXT',onPressed:_exportConversation,icon:const Icon(Icons.file_download_outlined)),
         IconButton(tooltip:'Almacenamiento',onPressed:_storageInfo,icon:const Icon(Icons.storage_outlined)),
