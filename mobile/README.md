@@ -13,14 +13,19 @@ créditos por mensaje.
 
 El modelo no se incluye en el APK para evitar que la instalación sea enorme y permitir
 seleccionar un tamaño apropiado para cada dispositivo. La memoria disponible determina
-parámetros conservadores de contexto y aceleración.
+parámetros conservadores de contexto y aceleración. Antes de importarlo se valida la
+cabecera GGUF; la copia se verifica antes de sustituir un modelo previo y se selecciona
+el modelo válido más reciente al reiniciar.
 
 ## Memoria comprimida y privada
 
 Cada conversación se almacena en su propio archivo JSON comprimido con gzip sin pérdida.
 El índice también se comprime. Se pueden recuperar, eliminar y exportar conversaciones
 individualmente. El contexto enviado al modelo contiene exclusivamente la conversación
-abierta; no se mezclan historiales.
+abierta; no se mezclan historiales. La pregunta se guarda antes de iniciar la inferencia
+y también se conserva la respuesta parcial si ocurre un error. Si el índice se daña o
+falta, la aplicación intenta reconstruirlo a partir de los archivos gzip recuperables,
+sin borrar los archivos que no pueda leer.
 
 La compresión gzip no altera la calidad de imágenes ni vídeos. La gestión de archivos
 multimedia comprimidos y su extracción bajo demanda se implementará en una fase posterior.
