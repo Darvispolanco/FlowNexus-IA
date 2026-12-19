@@ -24,8 +24,9 @@ class ResearchSource {
     if (names.isNotEmpty) {
       parts.add(names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')}, & ${names.last}');
     }
+    if (names.isEmpty) parts.add(title.trim());
     parts.add(year == null ? '(s. f.)' : '($year)');
-    parts.add(title.trim());
+    if (names.isNotEmpty) parts.add(title.trim());
     final site = publisher?.trim();
     if (site != null && site.isNotEmpty && !names.contains(site)) parts.add(site);
     final identifier = doi?.trim();
