@@ -96,7 +96,7 @@ jobs:
           path = Path("mobile/pubspec.yaml")
           text = path.read_text()
           if "assets/models/flownexus-neural.gguf" not in text:
-              text += "\\nflutter:\\n  assets:\\n    - assets/models/flownexus-neural.gguf\\n"
+              text = text.replace("flutter:\\n  uses-material-design: true", "flutter:\\n  uses-material-design: true\\n  assets:\\n    - assets/models/flownexus-neural.gguf")
           path.write_text(text)
           PY
 
