@@ -178,7 +178,6 @@ class _ChatScreenState extends State<ChatScreen> {
       throw Exception('Configura tu OpenAI API key desde el icono de ajustes.');
     }
     final history = _messages
-        .take(_messages.length - 1)
         .toList()
         .reversed
         .take(20)
