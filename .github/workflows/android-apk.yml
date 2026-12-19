@@ -34,6 +34,12 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms android --org com.darvispolanco --project-name flownexus .
 
+      - name: Enable Android network access
+        working-directory: mobile
+        run: |
+          manifest="android/app/src/main/AndroidManifest.xml"
+          grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
+
       - name: Resolve dependencies
         working-directory: mobile
         run: flutter pub get
