@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
 class SearchResult {
   const SearchResult({required this.title, required this.snippet, required this.url});
   final String title;
@@ -10,13 +12,47 @@ class SearchResult {
   String get promptCitation => '[$title] $url\n$snippet';
 }
 
-/// Buscador web público DuckDuckGo HTML. Envía solo la consulta actual.
+/// Search public web through the FlowNexus API when configured, or directly
+/// through DuckDuckGo otherwise. Only the current query is transmitted.
 class WebSearch {
-  const WebSearch();
+  const WebSearch({String? baseUrl})
+      : baseUrl = baseUrl ?? const String.fromEnvironment('FLOWNEXUS_RESEARCH_API');
+
+  final String baseUrl;
+
+  bool get _hasBackend =>
+      baseUrl.startsWith('https://') ||
+      baseUrl.startsWith('http://10.') ||
+      baseUrl.startsWith('http://192.168.') ||
+      baseUrl.startsWith('http://127.0.0.1') ||
+      baseUrl.startsWith('http://localhost');
 
   Future<List<SearchResult>> search(String query, {int limit = 5}) async {
     final term = query.trim();
     if (term.isEmpty) return const [];
+    if (_hasBackend) {
+      final base = Uri.parse(baseUrl);
+      final path = base.path.replaceFirst(RegExp(r'/+$'), '');
+      final uri = base.replace(
+        path: path + '/research/search',
+        queryParameters: {'q': term, 'limit': limit.clamp(1, 8).toString()},
+      );
+      final response = await http.get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw HttpException('La API de investigación respondió HTTP ' + response.statusCode.toString() + '.', uri: uri);
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) {
+        throw const FormatException('Respuesta inválida de la API de investigación.');
+      }
+      return decoded.whereType<Map<String, dynamic>>().map((item) => SearchResult(
+        title: item['title'] as String? ?? '',
+        snippet: item['snippet'] as String? ?? '',
+        url: item['url'] as String? ?? '',
+      )).where((item) => item.title.isNotEmpty && _isWebUrl(item.url)).toList(growable: false);
+    }
+
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12)
       ..userAgent = 'Mozilla/5.0 (compatible; FlowNexusAI/0.2; research)';
@@ -26,7 +62,7 @@ class WebSearch {
       request.headers.set(HttpHeaders.acceptHeader, 'text/html,application/xhtml+xml');
       final response = await request.close().timeout(const Duration(seconds: 20));
       if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('El buscador web respondió HTTP ${response.statusCode}.', uri: uri);
+        throw HttpException('El buscador web respondió HTTP ' + response.statusCode.toString() + '.', uri: uri);
       }
       final html = await utf8.decoder.bind(response).join().timeout(const Duration(seconds: 20));
       final anchors = RegExp(
@@ -55,13 +91,18 @@ class WebSearch {
     }
   }
 
+  bool _isWebUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+  }
+
   String? _resolveUrl(String raw) {
     final value = raw.replaceAll('&amp;', '&');
     final parsed = Uri.tryParse(value.startsWith('//') ? 'https:$value' : value);
     if (parsed == null) return null;
     final target = parsed.queryParameters['uddg'];
     final uri = Uri.tryParse(target ?? parsed.toString());
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    if (uri == null || !_isWebUrl(uri.toString())) return null;
     if (uri.host.endsWith('duckduckgo.com')) return null;
     return uri.toString();
   }

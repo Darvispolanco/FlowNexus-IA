@@ -1,11 +1,13 @@
 import hashlib
+import html
 import json
 import os
 import re
 from datetime import datetime, timezone
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import or_, select
@@ -17,8 +19,8 @@ from .models import KnowledgeItem
 
 app = FastAPI(
     title="FlowNexus Global Knowledge API",
-    version="0.1.0",
-    description="Shared, reviewed public knowledge. Private conversations are never stored here.",
+    version="0.2.0",
+    description="Shared reviewed knowledge and web research. Private conversations are never stored here.",
     docs_url="/docs" if os.getenv("FLOWNEXUS_ENV", "development") != "production" else None,
     redoc_url=None,
 )
@@ -79,6 +81,12 @@ class CandidateCreated(BaseModel):
     status: Literal["pending"]
 
 
+class ResearchResult(BaseModel):
+    title: str
+    snippet: str
+    url: str
+
+
 def _admin_required(authorization: str | None = Header(default=None)):
     expected = os.getenv("FLOWNEXUS_ADMIN_TOKEN", "")
     if len(expected) < 32:
@@ -111,9 +119,69 @@ def _search_terms(query: str) -> list[str]:
     return list(dict.fromkeys(terms))[:8] or [query.strip()]
 
 
+def _decode_search_url(raw: str) -> str | None:
+    value = html.unescape(raw)
+    parsed = urlparse(value if not value.startswith("//") else f"https:{value}")
+    target = parse_qs(parsed.query).get("uddg", [None])[0]
+    candidate = urlparse(target or value)
+    if candidate.scheme not in {"http", "https"} or not candidate.netloc:
+        return None
+    if candidate.hostname and candidate.hostname.endswith("duckduckgo.com"):
+        return None
+    return candidate.geturl()
+
+
+def _parse_duckduckgo(html_text: str, limit: int) -> list[ResearchResult]:
+    anchors = re.findall(
+        r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+        html_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    snippets = re.findall(
+        r'<(?:a|div)[^>]*class="result__snippet"[^>]*>(.*?)</(?:a|div)>',
+        html_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+    def clean(value: str) -> str:
+        value = re.sub(r"<[^>]*>", " ", value)
+        return re.sub(r"\s+", " ", html.unescape(value)).strip()
+
+    results: list[ResearchResult] = []
+    for href, raw_title in anchors:
+        url = _decode_search_url(href)
+        title = clean(raw_title)
+        if not url or not title or any(item.url == url for item in results):
+            continue
+        snippet = clean(snippets[len(results)]) if len(results) < len(snippets) else ""
+        results.append(ResearchResult(title=title[:500], snippet=snippet[:2000], url=url))
+        if len(results) >= limit:
+            break
+    return results
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "flownexus-global-knowledge", "version": "0.1.0"}
+    return {"status": "ok", "service": "flownexus-global-knowledge", "version": "0.2.0"}
+
+
+@app.get("/research/search", response_model=list[ResearchResult])
+async def research_search(
+    q: str = Query(min_length=2, max_length=300),
+    limit: int = Query(default=5, ge=1, le=8),
+):
+    """Search the public web. Only the current query is sent; no chat history is accepted."""
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(12.0),
+            follow_redirects=True,
+            headers={"User-Agent": "FlowNexusAI/0.2 (+web research)", "Accept": "text/html"},
+        ) as client:
+            response = await client.get("https://html.duckduckgo.com/html/", params={"q": q.strip()})
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="El proveedor de búsqueda no está disponible.") from exc
+    return _parse_duckduckgo(response.text, limit)
 
 
 @app.get("/knowledge", response_model=list[KnowledgeOutput])
@@ -123,7 +191,6 @@ def search_knowledge(
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    # Only reviewed material is visible to every client.
     terms = _search_terms(q)
     matches = [
         (KnowledgeItem.claim.ilike(f"%{term}%") | KnowledgeItem.summary.ilike(f"%{term}%"))

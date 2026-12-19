@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.main import app
+from app.main import app, _parse_duckduckgo
 
 @pytest.fixture()
 def client(monkeypatch):
@@ -52,6 +52,26 @@ def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+def test_research_parser_extracts_and_sanitizes_results():
+    source = """
+    <a class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fpaper">
+      Investigación &amp; ciencia
+    </a>
+    <div class="result__snippet">Resumen <b>verificable</b> de la fuente.</div>
+    <a class="result__a" href="javascript:alert(1)">Enlace inválido</a>
+    """
+    results = _parse_duckduckgo(source, 5)
+    assert len(results) == 1
+    assert results[0].title == "Investigación & ciencia"
+    assert results[0].url == "https://example.org/paper"
+    assert results[0].snippet == "Resumen verificable de la fuente."
+
+
+def test_research_endpoint_validates_query_length(client):
+    response = client.get("/research/search", params={"q": "x"})
+    assert response.status_code == 422
 
 
 def test_candidates_are_private_until_approved(client):
