@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'services/conversation_store.dart';
@@ -133,7 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final path=await FilePicker.platform.saveFile(
         dialogTitle:'Guardar conversación',
         fileName:'flownexus-conversacion.txt',
-        bytes:FilePickerBytes.utf8(text),
+        bytes:Uint8List.fromList(utf8.encode(text)),
       );
       if(path!=null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Conversación exportada.')));
@@ -303,8 +304,4 @@ class _TypingBubble extends StatelessWidget {
       ]),
     ),
   );
-}
-
-class FilePickerBytes {
-  static List<int> utf8(String value) => value.codeUnits;
 }
