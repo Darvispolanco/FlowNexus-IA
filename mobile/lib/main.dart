@@ -183,7 +183,7 @@ class _ChatScreenState extends State<ChatScreen> {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
             researchParts.add(
-              'FUENTES GENERALES (Wikipedia):\\n${sources.map((s) => s.promptCitation).join('\\n\\n')}',
+              'FUENTES GENERALES (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
             );
           }
         } catch (_) {
@@ -194,8 +194,8 @@ class _ChatScreenState extends State<ChatScreen> {
           final academic = await const CrossrefResearch().search(text);
           if (academic.isNotEmpty) {
             researchParts.add(
-              'REGISTROS ACADÉMICOS (Crossref; metadatos bibliográficos, no resúmenes del contenido):\\n'
-              '${academic.map((s) => '${s.apa7()}\\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\\n\\n')}',
+              'REGISTROS ACADÉMICOS (Crossref; metadatos bibliográficos, no resúmenes del contenido):\n'
+              '${academic.map((s) => '${s.apa7()}\nCampos por verificar: ${s.missingFields.isEmpty ? 'ninguno detectado' : s.missingFields.join(', ')}').join('\n\n')}',
             );
           }
         } catch (_) {
@@ -207,14 +207,14 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted) setState(() => _researching = false);
       }
 
-      final researchContext = researchParts.join('\\n\\n');
+      final researchContext = researchParts.join('\n\n');
       if (!mounted) return;
       setState(() => _messages.add({'role': 'assistant', 'text': ''}));
       final systemPrompt = [
         'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.',
         if (researchContext.isNotEmpty)
           'RESULTADOS DE INVESTIGACIÓN WEB (Wikipedia, consulta pública; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\n$researchContext',
-      ].join('\\n\\n');
+      ].join('\n\n');
       final history = [
         {'role': 'system', 'text': systemPrompt},
         ..._messages.where((m) => m['text']!.isNotEmpty),
