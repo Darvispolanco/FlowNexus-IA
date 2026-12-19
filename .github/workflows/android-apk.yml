@@ -49,10 +49,10 @@ jobs:
           text = path.read_text()
           if path.suffix == ".kts":
               text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
-              text = text.replace("android {", 'android {\n    ndkVersion = "27.0.12077973"', 1)
+              text = text.replace("ndkVersion = flutter.ndkVersion", 'ndkVersion = "27.0.12077973"')
           else:
               text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
-              text = text.replace("android {", 'android {\n    ndkVersion "27.0.12077973"', 1)
+              text = text.replace("ndkVersion flutter.ndkVersion", 'ndkVersion "27.0.12077973"')
           path.write_text(text)
           PY
           manifest="android/app/src/main/AndroidManifest.xml"
@@ -64,7 +64,7 @@ jobs:
 
       - name: Analyze Flutter code
         working-directory: mobile
-        run: dart format lib && flutter analyze --no-fatal-infos
+        run: dart format lib test && flutter analyze --no-fatal-infos && flutter test
 
       - name: Build release APK
         working-directory: mobile
