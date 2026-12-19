@@ -1,0 +1,38 @@
+# FlowNexus Neural — Beta de modelo
+
+Estado: **infraestructura inicial; todavía no existe un modelo FlowNexus entrenado ni un APK beta con pesos integrados**.
+
+## Objetivo
+
+Crear una variante especializada de FlowNexus para un grupo pequeño de pruebas. La primera iteración usa como punto de partida `Qwen/Qwen3-0.6B` (Apache-2.0, sujeto a conservar los avisos de licencia) y adapta su comportamiento mediante LoRA/QLoRA. El modelo base no es propiedad de FlowNexus; la identidad de FlowNexus se construirá mediante datos propios, evaluación, adaptadores, herramientas y versiones posteriores.
+
+Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+
+## Fases
+
+1. **Datos:** reunir ejemplos originales, autorizados y revisados. No usar conversaciones privadas ni datos personales.
+2. **Validación:** ejecutar `python scripts/validate_dataset.py data/train.jsonl`.
+3. **Entrenamiento:** preparar un entorno con GPU siguiendo `requirements.txt` y ejecutar `python scripts/train_lora.py --dataset data/train.jsonl --output outputs/flownexus-neural-beta`.
+4. **Evaluación:** comparar el modelo base y el adaptado con los casos de `evaluation/beta_cases.jsonl`. No publicar si empeora en precisión, seguridad o seguimiento de instrucciones.
+5. **Exportación:** fusionar el adaptador con el modelo base, convertir a GGUF con una versión fijada de llama.cpp y cuantizar. Registrar hashes, versiones y licencias.
+6. **Android beta:** integrar el GGUF validado como recurso descargable/instalable de la beta. Mantener una ruta de recuperación si la carga falla.
+
+## Esquema de datos
+
+Un JSONL por ejemplo. Cada línea debe ser un objeto con `messages`, una lista de mensajes `{role, content}`. Roles admitidos: `user` y `assistant`; cada ejemplo debe terminar en `assistant`. No incluyas datos personales, historiales reales, secretos, contenido con derechos sin permiso ni instrucciones maliciosas.
+
+## Recursos y límites
+
+El entrenamiento requiere un entorno de GPU compatible y puede consumir bastante memoria y almacenamiento. El teléfono Android será el dispositivo de inferencia, no el entorno de entrenamiento. La beta inicial no promete que un modelo de 0.6B supere a modelos grandes: se medirá con pruebas reproducibles.
+
+## Privacidad de beta
+
+- No recopilar conversaciones automáticamente.
+- Los informes de fallos deben excluir mensajes y datos identificativos por defecto.
+- La participación debe ser voluntaria y limitada a testers autorizados.
+- No publicar adaptadores o corpus hasta revisar licencia, privacidad y calidad.
+- Los conocimientos compartidos se guardan en la API global solo después de revisión; no se incorporan automáticamente a los pesos del modelo.
+
+## Criterio de salida
+
+No etiquetar una compilación como beta funcional hasta tener: modelo GGUF versionado, licencia y procedencia documentadas, pruebas de carga Android, batería de evaluación completada, mediciones de RAM/latencia y un mecanismo de rollback.
