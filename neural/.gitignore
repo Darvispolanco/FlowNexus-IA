@@ -1,0 +1,11 @@
+data/*.jsonl
+!data/train.example.jsonl
+outputs/
+runs/
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+.cache/
+__pycache__/
