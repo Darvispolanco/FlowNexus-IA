@@ -6,6 +6,10 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,23 +38,33 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms android --org com.darvispolanco --project-name flownexus .
 
-      - name: Enable Android network access
+      - name: Configure native inference requirements
         working-directory: mobile
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+          path = kts if kts.exists() else groovy
+          text = path.read_text()
+          if path.suffix == ".kts":
+              text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
+              text = text.replace("android {", 'android {\\n    ndkVersion = "27.0.12077973"', 1)
+          else:
+              text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
+              text = text.replace("android {", 'android {\\n    ndkVersion "27.0.12077973"', 1)
+          path.write_text(text)
+          PY
           manifest="android/app/src/main/AndroidManifest.xml"
-          grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
+          grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
       - name: Resolve dependencies
         working-directory: mobile
         run: flutter pub get
 
-      - name: Remove generated placeholder test
-        working-directory: mobile
-        run: rm -f test/widget_test.dart
-
       - name: Analyze Flutter code
         working-directory: mobile
-        run: flutter analyze --no-fatal-infos
+        run: dart format --output=none --set-exit-if-changed lib && flutter analyze --no-fatal-infos
 
       - name: Build release APK
         working-directory: mobile
