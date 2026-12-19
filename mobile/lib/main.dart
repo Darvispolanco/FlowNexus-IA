@@ -6,6 +6,7 @@ import 'services/conversation_store.dart';
 import 'services/local_brain.dart';
 import 'services/research_dialog.dart';
 import 'services/research_source.dart';
+import 'services/wikipedia_research.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
+  bool _researching = false;
 
   @override
   void initState() { super.initState(); _initialize(); }
@@ -146,6 +148,13 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  bool _needsResearch(String text) {
+    return RegExp(
+      r'\\b(investiga|investigación|investigar|busca información|fuentes|referencias|estudio académico|últimas noticias|noticias actuales|información actualizada|datos recientes)\\b',
+      caseSensitive: false,
+    ).hasMatch(text);
+  }
+
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
@@ -154,25 +163,44 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
+    final researchRequested = _needsResearch(text);
     _input.clear();
     setState(() {
       _messages.add({'role': 'user', 'text': text});
       _busy = true;
+      _researching = researchRequested;
       _error = null;
     });
 
     try {
-      // Persistir la pregunta antes de iniciar inferencia: un cierre inesperado
-      // no debe borrar el mensaje que el usuario acaba de enviar.
       await _save();
       if (!mounted) return;
-      setState(() => _messages.add({'role': 'assistant', 'text': ''}));
 
+      var researchContext = '';
+      if (researchRequested) {
+        try {
+          final sources = await const WikipediaResearch().search(text);
+          if (sources.isNotEmpty) {
+            researchContext = sources.map((s) => s.promptCitation).join('\\n\\n');
+          } else {
+            researchContext = 'La búsqueda web no devolvió resultados verificables. No inventes fuentes.';
+          }
+        } catch (e) {
+          researchContext = 'La búsqueda web no estuvo disponible ($e). Indica que no se pudo verificar información externa y no inventes fuentes.';
+        } finally {
+          if (mounted) setState(() => _researching = false);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() => _messages.add({'role': 'assistant', 'text': ''}));
+      final systemPrompt = [
+        'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.',
+        if (researchContext.isNotEmpty)
+          'RESULTADOS DE INVESTIGACIÓN WEB (Wikipedia, consulta pública; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\\n$researchContext',
+      ].join('\\n\\n');
       final history = [
-        {
-          'role': 'system',
-          'text': 'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.'
-        },
+        {'role': 'system', 'text': systemPrompt},
         ..._messages.where((m) => m['text']!.isNotEmpty),
       ];
       await for (final token in _brain.answer(history)) {
@@ -182,7 +210,6 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       await _save();
     } catch (e) {
-      // Conservar la pregunta y cualquier fragmento generado antes del error.
       var saveError = '';
       try {
         await _save();
@@ -193,7 +220,12 @@ class _ChatScreenState extends State<ChatScreen> {
         setState(() => _error = 'No se pudo completar la respuesta local: $e.$saveError');
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _researching = false;
+        });
+      }
     }
   }
 
@@ -252,7 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
     appBar:AppBar(
       title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('FlowNexus AI',style:TextStyle(fontWeight:FontWeight.w800)),
-        Text(_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa',style:const TextStyle(fontSize:11,color:Colors.white60)),
+        Text(_researching ? 'Consultando fuentes web…' : (_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa'),style:const TextStyle(fontSize:11,color:Colors.white60)),
       ]),
       actions:[
         IconButton(tooltip:'Buscar fuentes académicas',onPressed:_findSource,icon:const Icon(Icons.manage_search)),
