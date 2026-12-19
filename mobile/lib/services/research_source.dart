@@ -57,9 +57,18 @@ class ResearchSource {
   String apa7() {
     final parts = <String>[];
     final author = _authorsApa();
-    parts.add(author.isEmpty ? title.trim() : author);
-    parts.add(year == null ? '(s. f.).' : '($year).');
-    if (author.isNotEmpty && title.trim().isNotEmpty) parts.add('${title.trim()}.');
+    if (author.isEmpty) {
+      parts.add('${title.trim()}.');
+    } else {
+      parts.add(author);
+      if (year == null) {
+        parts.add('(s. f.).');
+      } else {
+        parts.add('($year).');
+      }
+      if (title.trim().isNotEmpty) parts.add('${title.trim()}.');
+    }
+    if (author.isEmpty) parts.add(year == null ? '(s. f.).' : '($year).');
 
     if (kind == SourceKind.journalArticle) {
       final name = journal?.trim() ?? '';
