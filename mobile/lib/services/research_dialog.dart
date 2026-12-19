@@ -35,10 +35,10 @@ class _ResearchDialogState extends State<ResearchDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Buscar fuentes académicas'),
-    content: SizedBox(width: 500, height: 380, child: Column(
+    content: SizedBox(width: 500, height: MediaQuery.sizeOf(context).height * 0.52, child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Solo se envía la consulta escrita a Crossref, no la conversación.'),
+        const Text('Solo se envía la consulta escrita a Crossref, no la conversación.', maxLines: 3, overflow: TextOverflow.ellipsis),
         TextField(controller: _query, decoration: const InputDecoration(labelText: 'Tema, título o DOI'), onSubmitted: (_) => _search()),
         const SizedBox(height: 8),
         FilledButton(onPressed: _busy ? null : _search, child: const Text('Buscar')),
