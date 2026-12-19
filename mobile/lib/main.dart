@@ -318,7 +318,7 @@ class _ChatScreenState extends State<ChatScreen> {
         actions:[TextButton(onPressed:_loadModel,child:const Text('CARGAR MODELO'))],
       ),
       if (_researching) const MaterialBanner(
-        content: Text('La consulta actual se envía a Wikipedia para buscar información. No se envía el historial de esta conversación.'),
+        content: Text('La consulta actual se envía a Wikipedia y Crossref para buscar información y metadatos académicos. No se envía el historial de esta conversación.'),
         leading: Icon(Icons.public),
         actions: [SizedBox.shrink()],
       ),
