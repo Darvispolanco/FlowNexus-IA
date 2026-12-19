@@ -2,7 +2,7 @@ from typing import Optional
 
 from openai import OpenAI
 
-from config import OPENAI_API_KEY, OPENAI_MODEL, validate_config
+from .config import OPENAI_API_KEY, OPENAI_MODEL, validate_config
 
 
 class LLMClient:
@@ -14,11 +14,7 @@ class LLMClient:
 
     def __init__(self):
         validate_config()
-
-        self.client = OpenAI(
-            api_key=OPENAI_API_KEY
-        )
-
+        self.client = OpenAI(api_key=OPENAI_API_KEY)
         self.model = OPENAI_MODEL
 
     def generate(
@@ -26,70 +22,41 @@ class LLMClient:
         prompt: str,
         instructions: Optional[str] = None
     ) -> str:
-        """
-        Envía una solicitud al modelo y devuelve
-        únicamente el texto generado.
-        """
-
+        """Envía una solicitud y devuelve el texto generado."""
         if not prompt.strip():
-            raise ValueError(
-                "El prompt no puede estar vacío."
-            )
+            raise ValueError("El prompt no puede estar vacío.")
 
         parameters = {
             "model": self.model,
             "input": prompt,
         }
-
         if instructions:
             parameters["instructions"] = instructions
 
-        response = self.client.responses.create(
-            **parameters
-        )
-
+        response = self.client.responses.create(**parameters)
         return response.output_text
 
-    def chat(
-        self,
-        messages: list[dict[str, str]]
-    ) -> str:
-        """
-        Envía una conversación completa al modelo.
-        """
-
+    def chat(self, messages: list[dict[str, str]]) -> str:
+        """Envía una conversación completa al modelo."""
         if not messages:
-            raise ValueError(
-                "La conversación está vacía."
-            )
+            raise ValueError("La conversación está vacía.")
 
         response = self.client.responses.create(
             model=self.model,
             input=messages,
         )
-
         return response.output_text
 
     def test_connection(self) -> bool:
-        """
-        Comprueba que FlowNexus pueda comunicarse
-        con el modelo.
-        """
-
+        """Comprueba la comunicación con el modelo."""
         try:
             response = self.client.responses.create(
                 model=self.model,
                 input="Responde únicamente: conexión correcta."
             )
-
             print("\nRespuesta del modelo:")
             print(response.output_text)
-
             return True
-
         except Exception as error:
-            print(
-                f"\n[ERROR] No se pudo conectar con el modelo: {error}"
-            )
-
+            print(f"\n[ERROR] No se pudo conectar con el modelo: {error}")
             return False
