@@ -66,7 +66,7 @@ def test_candidates_are_private_until_approved(client):
 
     approved = client.post(f"/admin/candidates/{item_id}/approve", headers=headers())
     assert approved.status_code == 200
-    results = client.get("/knowledge", params={"q": "fotosíntesis"})
+    results = client.get("/knowledge", params={"q": "¿Qué es la fotosíntesis y cómo funciona?"})
     assert results.status_code == 200
     assert results.json()[0]["id"] == item_id
 
