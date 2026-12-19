@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:llama_flutter_android/llama_flutter_android.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart';
 
 class LocalBrain {
   final LlamaController _controller = LlamaController();
@@ -38,6 +39,43 @@ class LocalBrain {
       return file.path;
     }
     return null;
+  }
+
+  /// Carga el GGUF que el workflow de release incorpora al APK.
+  /// Si la compilación no incluye el recurso, devuelve null y conserva la importación manual.
+  Future<String?> loadBundledModel() async {
+    if (!Platform.isAndroid) return null;
+    ByteData data;
+    try {
+      data = await rootBundle.load('assets/models/flownexus-neural.gguf');
+    } on FlutterError {
+      return null;
+    }
+    final directory = await _modelDir();
+    final target = File('${directory.path}/flownexus-neural.gguf');
+    if (await target.exists() && await target.length() == data.lengthInBytes) {
+      if (await _isGguf(target)) {
+        await loadModel(target.path);
+        return target.path;
+      }
+    }
+    final temporary = File('${target.path}.installing');
+    try {
+      await temporary.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        flush: true,
+      );
+      if (await temporary.length() != data.lengthInBytes || !await _isGguf(temporary)) {
+        throw const FormatException('El modelo incluido en el APK está incompleto o no es GGUF.');
+      }
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+      await loadModel(target.path);
+      return target.path;
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      rethrow;
+    }
   }
 
   Future<String> importModel() async {
