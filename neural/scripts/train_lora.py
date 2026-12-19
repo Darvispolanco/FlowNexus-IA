@@ -45,7 +45,7 @@ def main():
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--max-length", type=int, default=2048)
-    parser.add_argument("--min-examples", type=int, default=50)
+    parser.add_argument("--min-examples", type=int, default=500)
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
