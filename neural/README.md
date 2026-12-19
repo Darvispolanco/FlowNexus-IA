@@ -24,7 +24,7 @@ Un JSONL por ejemplo. Cada línea debe ser un objeto con `messages`, una lista d
 
 ## Recursos y límites
 
-El entrenamiento requiere un entorno de GPU compatible y puede consumir bastante memoria y almacenamiento. El teléfono Android será el dispositivo de inferencia, no el entorno de entrenamiento. La beta inicial no promete que un modelo de 0.6B supere a modelos grandes: se medirá con pruebas reproducibles.
+El script exige al menos 500 ejemplos válidos para permitir un experimento inicial; ese mínimo no significa que el modelo esté listo para usuarios. Para una beta pública pequeña, el objetivo inicial es reunir al menos 2.000 ejemplos diversos, revisados y sin duplicados, más un conjunto de evaluación independiente que no se use para entrenar. La calidad y cobertura importan más que inflar el número con paráfrasis repetidas. El entrenamiento requiere un entorno de GPU compatible y puede consumir bastante memoria y almacenamiento. El teléfono Android será el dispositivo de inferencia, no el entorno de entrenamiento. La beta inicial no promete que un modelo de 0.6B supere a modelos grandes: se medirá con pruebas reproducibles.
 
 ## Privacidad de beta
 
