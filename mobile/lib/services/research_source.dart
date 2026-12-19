@@ -42,17 +42,25 @@ class ResearchSource {
     if ((doi?.trim().isEmpty ?? true) && url.trim().isEmpty) 'DOI o URL',
   ];
 
-  /// Referencia básica para una página web; no inventa datos ausentes.
-  /// Los autores deben venir ya formateados (Apellido, Inicial.).
+  String _authorsApa() {
+    final names = authors.map((a) => a.trim()).where((a) => a.isNotEmpty).toList();
+    if (names.isEmpty) return '';
+    if (names.length == 1) return names.first;
+    if (names.length <= 20) {
+      return '${names.sublist(0, names.length - 1).join(', ')}, & ${names.last}';
+    }
+    return '${names.take(19).join(', ')}, … ${names.last}';
+  }
+
+  /// Referencia APA 7 en texto plano. No inventa metadatos ausentes.
+  /// El cliente puede aplicar cursiva a los campos de publicación al mostrarla.
   String apa7() {
     final parts = <String>[];
-    final names = authors.where((a) => a.trim().isNotEmpty).map((a) => a.trim()).toList();
-    if (names.isNotEmpty) {
-      parts.add(names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')}, & ${names.last}');
-    }
-    if (names.isEmpty) parts.add(title.trim());
-    parts.add(year == null ? '(s. f.)' : '($year)');
-    if (names.isNotEmpty) parts.add(title.trim());
+    final author = _authorsApa();
+    parts.add(author.isEmpty ? title.trim() : author);
+    parts.add(year == null ? '(s. f.).' : '($year).');
+    if (author.isNotEmpty && title.trim().isNotEmpty) parts.add('${title.trim()}.');
+
     if (kind == SourceKind.journalArticle) {
       final name = journal?.trim() ?? '';
       final vol = volume?.trim() ?? '';
@@ -62,16 +70,17 @@ class ResearchSource {
       if (vol.isNotEmpty) publication += '${publication.isEmpty ? '' : ', '}$vol';
       if (num.isNotEmpty) publication += '($num)';
       if (range.isNotEmpty) publication += '${publication.isEmpty ? '' : ', '}$range';
-      if (publication.isNotEmpty) parts.add(publication);
+      if (publication.isNotEmpty) parts.add('$publication.');
+    } else {
+      final site = publisher?.trim() ?? '';
+      if (site.isNotEmpty && site != author && site != title.trim()) parts.add('$site.');
     }
-    final site = kind == SourceKind.journalArticle ? null : publisher?.trim();
-    if (site != null && site.isNotEmpty && !names.contains(site)) parts.add(site);
+
     final identifier = doi?.trim();
     final link = identifier != null && identifier.isNotEmpty
         ? (identifier.startsWith('https://doi.org/') ? identifier : 'https://doi.org/$identifier')
         : url.trim();
-    final prefix = parts.map((p) => p.endsWith('.') || p.endsWith(')') ? p : '$p.').join(' ');
-    return link.isEmpty ? prefix : '$prefix $link';
+    return '${parts.join(' ')}${link.isEmpty ? '' : ' $link'}';
   }
 
   Map<String, dynamic> toJson() => {
