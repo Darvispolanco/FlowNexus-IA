@@ -105,7 +105,7 @@ def _search_terms(query: str) -> list[str]:
         "what", "who", "when", "where", "how", "does", "are",
     }
     terms = [
-        term for term in re.findall(r"\\w{3,}", query.casefold())
+        term for term in re.findall(r"\w{3,}", query.casefold())
         if term not in stopwords
     ]
     return list(dict.fromkeys(terms))[:8] or [query.strip()]
