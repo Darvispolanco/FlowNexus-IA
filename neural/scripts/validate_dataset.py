@@ -40,8 +40,17 @@ def validate(path: Path) -> int:
                 if len(message["content"]) > MAX_CHARS_PER_MESSAGE:
                     valid = False
                     break
-            if not valid or messages[-1]["role"] != "assistant":
-                print(f"Línea {line_no}: estructura/roles/contenido no válidos.")
+            alternating = all(
+                messages[index]["role"] != messages[index - 1]["role"]
+                for index in range(1, len(messages))
+            )
+            if (
+                not valid
+                or messages[-1]["role"] != "assistant"
+                or messages[0]["role"] != "user"
+                or not alternating
+            ):
+                print(f"Línea {line_no}: estructura, alternancia o roles no válidos.")
                 errors += 1
                 continue
             fingerprint = json.dumps(messages, ensure_ascii=False, sort_keys=True)
@@ -49,6 +58,9 @@ def validate(path: Path) -> int:
                 print(f"Línea {line_no}: ejemplo duplicado.")
                 errors += 1
             seen.add(fingerprint)
+    if not seen:
+        print("El conjunto no contiene ejemplos válidos.")
+        errors += 1
     print(f"Ejemplos únicos válidos: {len(seen)}")
     print(f"Errores: {errors}")
     return errors
