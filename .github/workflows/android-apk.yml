@@ -43,6 +43,20 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms android --org com.darvispolanco --project-name flownexus .
 
+      - name: Set Android app display name
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          updated, count = re.subn(r'android:label="[^"]+"', 'android:label="FlowNexus AI"', text, count=1)
+          if count != 1:
+              raise SystemExit("No se encontró android:label en AndroidManifest.xml")
+          manifest.write_text(updated)
+          PY
+
       - name: Configure native inference requirements
         working-directory: mobile
         run: |
