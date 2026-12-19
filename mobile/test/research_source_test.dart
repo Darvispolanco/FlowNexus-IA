@@ -16,7 +16,7 @@ void main() {
 
   test('marks missing date and prefers DOI', () {
     const source = ResearchSource(title: 'Ejemplo', url: 'https://example.org', doi: '10.1234/example');
-    expect(source.apa7(), 'Ejemplo (s. f.). https://doi.org/10.1234/example');
+    expect(source.apa7(), 'Ejemplo. (s. f.). https://doi.org/10.1234/example');
   });
 
   test('preserves journal metadata and reports missing fields', () {
