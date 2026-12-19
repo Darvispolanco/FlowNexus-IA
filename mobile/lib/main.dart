@@ -213,7 +213,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final systemPrompt = [
         'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.',
         if (researchContext.isNotEmpty)
-          'RESULTADOS DE INVESTIGACIÓN WEB (Wikipedia, consulta pública; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\n$researchContext',
+          'RESULTADOS DE INVESTIGACIÓN EXTERNA (Wikipedia y Crossref; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\n$researchContext',
       ].join('\n\n');
       final history = [
         {'role': 'system', 'text': systemPrompt},
@@ -320,7 +320,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (_researching) const MaterialBanner(
         content: Text('La consulta actual se envía a Wikipedia y Crossref para buscar información y metadatos académicos. No se envía el historial de esta conversación.'),
         leading: Icon(Icons.public),
-        actions: [SizedBox.shrink()],
+        actions: const [],
       ),
       if(_error!=null) MaterialBanner(
         content:Text(_error!),leading:const Icon(Icons.info_outline),
