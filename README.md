@@ -32,6 +32,8 @@ local y al nuevo esquema de memoria continúa en desarrollo.
 
 ## Estado
 
-Desarrollo activo por fases. Esta rama inicia el cerebro Android local y la memoria
-comprimida; investigación avanzada, referencias APA 7, archivos multimedia y
-aprendizaje controlado todavía no se consideran implementados.
+Desarrollo activo por fases. La app Android ya incorpora inferencia GGUF local,
+memoria gzip por conversación, exportación TXT y búsqueda bibliográfica Crossref
+con referencias APA 7 básicas y aviso de metadatos faltantes. Siguen pendientes la
+investigación web general integrada en el chat, compresión/archivo multimedia, el
+aprendizaje controlado y las pruebas en dispositivos físicos.
