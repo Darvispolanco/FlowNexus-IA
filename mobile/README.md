@@ -46,3 +46,6 @@ mobile en main. El artefacto se publica como FlowNexus-Android-APK.
 Incluye el motor de inferencia local, carga de modelos GGUF, conversaciones separadas,
 almacenamiento gzip y exportación TXT. Investigación web integrada, APA 7, aprendizaje
 controlado y archivo multimedia comprimido se desarrollarán en fases siguientes.
+
+
+Validación automatizada: el flujo de CI ejecuta formato, análisis estático, pruebas unitarias y compilación APK.
