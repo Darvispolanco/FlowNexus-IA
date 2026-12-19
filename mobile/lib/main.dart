@@ -331,6 +331,13 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar:AppBar(
+      leading: Padding(
+        padding: const EdgeInsets.all(8),
+        child: CircleAvatar(
+          backgroundColor: const Color(0xFF7768E8),
+          child: const Icon(Icons.hub_rounded, color: Colors.white, size: 23),
+        ),
+      ),
       title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('FlowNexus AI',style:TextStyle(fontWeight:FontWeight.w800)),
         Text(_researching ? 'Investigando automáticamente en la web…' : (_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa'),style:const TextStyle(fontSize:11,color:Colors.white60)),
