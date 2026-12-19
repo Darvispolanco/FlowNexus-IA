@@ -18,4 +18,17 @@ void main() {
     const source = ResearchSource(title: 'Ejemplo', url: 'https://example.org', doi: '10.1234/example');
     expect(source.apa7(), 'Ejemplo. (s. f.) https://doi.org/10.1234/example');
   });
+
+  test('preserves journal metadata and reports missing fields', () {
+    const source = ResearchSource(
+      title: 'Estudio', url: '', authors: ['López, M.'], year: 2025,
+      kind: SourceKind.journalArticle, journal: 'Revista', volume: '12',
+      issue: '2', pages: '10–20', doi: '10.1234/test',
+    );
+    expect(source.missingFields, isEmpty);
+    expect(source.apa7(), 'López, M. (2025) Estudio. Revista, 12(2), 10–20. https://doi.org/10.1234/test');
+    expect(ResearchSource.fromJson(source.toJson()).pages, '10–20');
+    const incomplete = ResearchSource(title: 'Sin datos', url: '', kind: SourceKind.journalArticle);
+    expect(incomplete.missingFields, containsAll(['autor', 'año', 'revista', 'volumen', 'número', 'páginas', 'DOI o URL']));
+  });
 }
