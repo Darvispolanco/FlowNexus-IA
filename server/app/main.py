@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -110,9 +110,14 @@ def search_knowledge(
     db: Session = Depends(get_db),
 ):
     # Only reviewed material is visible to every client.
+    terms = _search_terms(q)
+    matches = [
+        (KnowledgeItem.claim.ilike(f"%{term}%") | KnowledgeItem.summary.ilike(f"%{term}%"))
+        for term in terms
+    ]
     statement = select(KnowledgeItem).where(
         KnowledgeItem.status == "approved",
-        KnowledgeItem.claim.ilike(f"%{q}%") | KnowledgeItem.summary.ilike(f"%{q}%"),
+        or_(*matches),
     )
     if language:
         statement = statement.where(KnowledgeItem.language == language)
