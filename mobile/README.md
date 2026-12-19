@@ -69,3 +69,22 @@ almacenamiento gzip, exportación TXT, búsqueda web bajo demanda en Wikipedia y
 de metadatos académicos en Crossref con referencias APA 7 básicas. La investigación web
 general más amplia, la verificación profunda de fuentes, el aprendizaje controlado y el
 archivo multimedia comprimido se desarrollarán en fases siguientes.
+
+
+## Memoria global compartida (servidor opcional)
+
+La app puede consultar conocimiento general aprobado por el equipo de FlowNexus. La
+consulta envía únicamente el texto de la pregunta actual y el idioma; nunca envía el
+historial, los nombres, los archivos ni los mensajes anteriores. Solo recibe registros
+que el servidor haya marcado como aprobados. Las propuestas pendientes o rechazadas no
+son visibles para los clientes.
+
+Para conectar una instancia ya desplegada, compila con:
+
+```bash
+flutter build apk --release --dart-define=FLOWNEXUS_KNOWLEDGE_API=https://TU-DOMINIO
+```
+
+No se ha configurado un dominio porque el backend aún necesita despliegue HTTPS y una
+base de datos PostgreSQL persistente. No introduzcas el token administrativo en el APK:
+ese secreto solo debe existir en el entorno del servidor.
