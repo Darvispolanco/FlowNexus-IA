@@ -30,6 +30,17 @@ sin borrar los archivos que no pueda leer.
 La compresión gzip no altera la calidad de imágenes ni vídeos. La gestión de archivos
 multimedia comprimidos y su extracción bajo demanda se implementará en una fase posterior.
 
+## Investigación externa
+
+Cuando el mensaje solicita explícitamente investigar, buscar fuentes o consultar datos
+actualizados, la app consulta Wikipedia y Crossref usando únicamente el texto de la
+consulta; no envía el historial de la conversación. Los extractos de Wikipedia y los
+registros bibliográficos se incorporan al contexto temporal del modelo y se pierden al
+cerrar la inferencia; el chat guardado conserva los mensajes, no una copia de la respuesta
+externa. Wikipedia es una fuente enciclopédica y Crossref aporta metadatos de publicaciones,
+no el texto completo ni una verificación independiente de sus conclusiones. La búsqueda
+requiere conexión a Internet y puede no encontrar resultados.
+
 ## Requisitos
 
 - Android 8.0 (API 26) o superior.
@@ -44,5 +55,7 @@ mobile en main. El artefacto se publica como FlowNexus-Android-APK.
 ## Alcance de esta fase
 
 Incluye el motor de inferencia local, carga de modelos GGUF, conversaciones separadas,
-almacenamiento gzip y exportación TXT. Investigación web integrada, APA 7, aprendizaje
-controlado y archivo multimedia comprimido se desarrollarán en fases siguientes.
+almacenamiento gzip, exportación TXT, búsqueda web bajo demanda en Wikipedia y consulta
+de metadatos académicos en Crossref con referencias APA 7 básicas. La investigación web
+general más amplia, la verificación profunda de fuentes, el aprendizaje controlado y el
+archivo multimedia comprimido se desarrollarán en fases siguientes.
