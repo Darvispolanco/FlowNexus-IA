@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'services/conversation_store.dart';
 import 'services/local_brain.dart';
+import 'services/research_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -224,6 +225,7 @@ class _ChatScreenState extends State<ChatScreen> {
         Text(_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa',style:const TextStyle(fontSize:11,color:Colors.white60)),
       ]),
       actions:[
+        IconButton(tooltip:'Buscar fuentes académicas',onPressed:()=>showDialog<void>(context:context,builder:(_)=>const ResearchDialog()),icon:const Icon(Icons.manage_search)),
         IconButton(tooltip:'Historial',onPressed:_showConversations,icon:const Icon(Icons.history)),
         IconButton(tooltip:'Exportar TXT',onPressed:_exportConversation,icon:const Icon(Icons.file_download_outlined)),
         IconButton(tooltip:'Almacenamiento',onPressed:_storageInfo,icon:const Icon(Icons.storage_outlined)),
