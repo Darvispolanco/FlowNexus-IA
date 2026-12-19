@@ -73,7 +73,7 @@ class WebSearch {
       '&lt;': '<', '&gt;': '>', '&nbsp;': ' ',
     };
     entities.forEach((key, replacement) => text = text.replaceAll(key, replacement));
-    text = text.replaceAll(RegExp(r'&#(\\d+);'), '');
-    return text.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    text = text.replaceAll(RegExp(r'&#(\d+);'), '');
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }
