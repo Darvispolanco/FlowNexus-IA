@@ -147,33 +147,53 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
-    final text=_input.text.trim();
-    if(text.isEmpty || _busy) return;
-    if(!_brain.isLoaded) {
-      setState(()=>_error='Carga un modelo GGUF para activar el cerebro local. No se necesita API ni créditos.');
+    final text = _input.text.trim();
+    if (text.isEmpty || _busy) return;
+    if (!_brain.isLoaded) {
+      setState(() => _error = 'Carga un modelo GGUF para activar el cerebro local. No se necesita API ni créditos.');
       return;
     }
+
     _input.clear();
     setState(() {
-      _messages.add({'role':'user','text':text});
-      _messages.add({'role':'assistant','text':''});
-      _busy=true; _error=null;
+      _messages.add({'role': 'user', 'text': text});
+      _busy = true;
+      _error = null;
     });
+
     try {
-      final history=[
-        {'role':'system','text':'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.'},
-        ..._messages.where((m)=>m['text']!.isNotEmpty),
+      // Persistir la pregunta antes de iniciar inferencia: un cierre inesperado
+      // no debe borrar el mensaje que el usuario acaba de enviar.
+      await _save();
+      if (!mounted) return;
+      setState(() => _messages.add({'role': 'assistant', 'text': ''}));
+
+      final history = [
+        {
+          'role': 'system',
+          'text': 'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.'
+        },
+        ..._messages.where((m) => m['text']!.isNotEmpty),
       ];
-      await for(final token in _brain.answer(history)) {
-        if(!mounted) return;
-        setState(()=>_messages.last['text']=(_messages.last['text']??'')+token);
+      await for (final token in _brain.answer(history)) {
+        if (!mounted) return;
+        setState(() => _messages.last['text'] = (_messages.last['text'] ?? '') + token);
         _scrollToEnd();
       }
       await _save();
-    } catch(e) {
-      if(mounted) setState(()=>_error='No se pudo generar la respuesta local: $e');
+    } catch (e) {
+      // Conservar la pregunta y cualquier fragmento generado antes del error.
+      var saveError = '';
+      try {
+        await _save();
+      } catch (persistError) {
+        saveError = ' Además, no se pudo guardar el progreso: $persistError';
+      }
+      if (mounted) {
+        setState(() => _error = 'No se pudo completar la respuesta local: $e.$saveError');
+      }
     } finally {
-      if(mounted) setState(()=>_busy=false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
