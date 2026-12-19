@@ -52,6 +52,7 @@ def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["database"] == "ok"
 
 
 def test_research_parser_extracts_and_sanitizes_results():

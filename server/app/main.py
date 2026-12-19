@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import or_, select, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
@@ -161,8 +161,15 @@ def _parse_duckduckgo(html_text: str, limit: int) -> list[ResearchResult]:
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok", "service": "flownexus-global-knowledge", "version": "0.2.0"}
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La base de datos no está disponible.",
+        ) from exc
+    return {"status": "ok", "database": "ok", "service": "flownexus-global-knowledge", "version": "0.2.0"}
 
 
 @app.get("/research/search", response_model=list[ResearchResult])
