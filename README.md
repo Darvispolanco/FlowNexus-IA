@@ -1,29 +1,31 @@
 # FlowNexus AI
 
-Agente modular de inteligencia artificial con cerebro local, memoria privada,
-investigación verificable y herramientas de ejecución.
+Agente de inteligencia artificial conectado a Internet, con razonamiento GGUF,
+memoria privada, investigación web automática y herramientas de ejecución.
 
 ## Dirección del proyecto
 
-FlowNexus está migrando de un cliente que dependía de una API comercial a una
-arquitectura de inferencia local mediante modelos GGUF y llama.cpp.
+FlowNexus combina un modelo GGUF propio como motor de razonamiento con investigación
+web automática. Cada mensaje activa búsquedas externas sin que el usuario tenga que
+pedirlas; la conexión amplía el conocimiento y permite consultar información reciente.
 
 ### Principios
 
-- Local primero: las conversaciones se procesan en el dispositivo.
-- Sin claves API ni créditos por mensaje para la inferencia local.
+- Cerebro GGUF propio: razonamiento mediante un modelo seleccionado por el usuario.
+- Conectividad web: investigación automática para cada consulta.
+- Sin claves API comerciales ni cobros por mensaje del motor GGUF.
 - Memoria aislada por conversación.
 - Archivos de conversación comprimidos sin pérdida.
 - Adaptación de recursos según la memoria disponible.
-- Búsqueda web automática en DuckDuckGo y Wikipedia; Crossref para consultas académicas.\n- Solo se envía el mensaje actual a los buscadores, no el historial privado.
+- Búsqueda web automática en DuckDuckGo y Wikipedia; Crossref para consultas académicas.
+- Solo se envía el mensaje actual a los buscadores, no el historial privado.
 - Aprendizaje controlado: los datos privados no se convierten en información compartida.
 - Ninguna función se declara terminada sin pruebas.
 
 ## Aplicación Android
 
-Consulta el archivo mobile/README.md para cargar un modelo local y compilar el APK.
-El modelo GGUF se instala por separado para que cada dispositivo pueda elegir uno
-acorde a su capacidad y espacio disponible.
+Consulta mobile/README.md para instalar el modelo GGUF y compilar el APK. El modelo se
+instala por separado. La investigación web requiere conexión a Internet.
 
 ## Motor Python
 
@@ -32,8 +34,8 @@ local y al nuevo esquema de memoria continúa en desarrollo.
 
 ## Estado
 
-Desarrollo activo por fases. La app Android ya incorpora inferencia GGUF local,
-memoria gzip por conversación, exportación TXT y búsqueda bibliográfica Crossref
-con referencias APA 7 básicas y aviso de metadatos faltantes. Siguen pendientes la
-investigación web general integrada en el chat, compresión/archivo multimedia, el
-aprendizaje controlado y las pruebas en dispositivos físicos.
+Desarrollo activo por fases. La app Android incorpora inferencia GGUF local, memoria
+gzip por conversación, exportación TXT e investigación web automática por mensaje.
+La búsqueda general usa DuckDuckGo y Wikipedia; Crossref se consulta para preguntas
+académicas. Siguen pendientes la lectura y extracción profunda de páginas y textos
+completos, compresión multimedia, aprendizaje controlado y pruebas en dispositivos físicos.
