@@ -80,9 +80,12 @@ class LocalBrain {
   }
 
   Future<String> importModel() async {
+    // Android FilePicker puede rechazar el filtro por extensión en algunos
+    // proveedores de documentos. Abrimos el selector general y validamos
+    // después el nombre y la cabecera GGUF antes de copiar o cargar el archivo.
     final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['gguf'],
+      type: FileType.any,
+      allowMultiple: false,
     );
     if (picked == null || picked.files.single.path == null) {
       throw StateError('No se seleccionó un modelo.');
