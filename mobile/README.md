@@ -30,16 +30,26 @@ sin borrar los archivos que no pueda leer.
 La compresión gzip no altera la calidad de imágenes ni vídeos. La gestión de archivos
 multimedia comprimidos y su extracción bajo demanda se implementará en una fase posterior.
 
-## Investigación externa
+## Investigación web automática
 
-Cuando el mensaje solicita explícitamente investigar, buscar fuentes o consultar datos
-actualizados, la app consulta Wikipedia y Crossref usando únicamente el texto de la
-consulta; no envía el historial de la conversación. Los extractos de Wikipedia y los
-registros bibliográficos se incorporan al contexto temporal del modelo y se pierden al
-cerrar la inferencia; el chat guardado conserva los mensajes, no una copia de la respuesta
-externa. Wikipedia es una fuente enciclopédica y Crossref aporta metadatos de publicaciones,
-no el texto completo ni una verificación independiente de sus conclusiones. La búsqueda
-requiere conexión a Internet y puede no encontrar resultados.
+Cada mensaje del usuario activa una búsqueda web automática; no es necesario escribir
+«investiga» ni pulsar un botón. La app consulta el buscador web DuckDuckGo y Wikipedia.
+En consultas científicas o bibliográficas también consulta Crossref para recuperar
+metadatos de publicaciones y referencias APA 7. Los resultados se entregan al modelo
+GGUF como contexto temporal para que los analice y redacte la respuesta.
+
+Solo se envía el texto del mensaje actual a los servicios de búsqueda; el historial
+privado de la conversación no se transmite. El buscador devuelve títulos, enlaces y
+fragmentos, no garantiza acceso ni lectura del contenido completo de cada página.
+FlowNexus debe contrastar resultados, priorizar fuentes primarias, indicar incertidumbre
+y no inventar citas. Wikipedia es una fuente enciclopédica y Crossref aporta metadatos,
+no texto completo ni validación de conclusiones. La investigación requiere Internet;
+si la conexión falla, la app informa que no pudo obtener fuentes y el modelo responde
+con sus conocimientos, señalando sus límites.
+
+El modelo GGUF continúa siendo el motor de razonamiento. La investigación web no lo
+sustituye: amplía su contexto con información externa reciente. La calidad final depende
+también de la capacidad del modelo elegido y de la disponibilidad/calidad de las fuentes.
 
 ## Requisitos
 
