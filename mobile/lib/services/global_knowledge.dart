@@ -37,7 +37,8 @@ class GlobalKnowledgeService {
   bool get isConfigured => baseUrl.startsWith('https://') ||
       baseUrl.startsWith('http://10.') ||
       baseUrl.startsWith('http://192.168.') ||
-      baseUrl.startsWith('http://127.0.0.1');
+      baseUrl.startsWith('http://127.0.0.1') ||
+      baseUrl.startsWith('http://localhost');
 
   Future<List<GlobalKnowledgeEntry>> search(
     String query, {
