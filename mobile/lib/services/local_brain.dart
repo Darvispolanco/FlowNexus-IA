@@ -43,7 +43,7 @@ class LocalBrain {
     final layers=gpu.vulkanSupported && freeMb >= 2500 ? gpu.recommendedGpuLayers : 0;
     await _controller.loadModel(
       modelPath:file.path,
-      threads:Platform.numberOfProcessors.clamp(2,4),
+      threads:Platform.numberOfProcessors.clamp(2,4).toInt(),
       contextSize:context,
       gpuLayers:layers,
     );
