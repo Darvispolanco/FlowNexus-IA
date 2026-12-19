@@ -66,7 +66,6 @@ class ConversationStore {
     final temp = File('${file.path}.tmp');
     await temp.writeAsBytes(_pack(item.toJson()), flush: true);
     StoredConversation.fromJson(Map<String,dynamic>.from(_unpack(await temp.readAsBytes()) as Map));
-    if (await file.exists()) await file.delete();
     await temp.rename(file.path);
     final entries = await _readIndex();
     entries.removeWhere((e) => e['id'] == item.id);
