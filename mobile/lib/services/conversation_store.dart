@@ -41,7 +41,6 @@ class ConversationStore {
     final file = await _index();
     final temp = File('${file.path}.tmp');
     await temp.writeAsBytes(_pack(entries), flush: true);
-    if (await file.exists()) await file.delete();
     await temp.rename(file.path);
   }
   Future<List<StoredConversation>> list() async {
@@ -85,9 +84,9 @@ class ConversationStore {
   Future<String> exportText(String id) async {
     final item = await load(id);
     if (item == null) throw StateError('Conversación inexistente.');
-    final out = StringBuffer('# ${item.title}\\n\\n');
+    final out = StringBuffer('# ${item.title}\n\n');
     for (final m in item.messages) {
-      out.writeln('## ${m['role'] == 'user' ? 'Usuario' : 'FlowNexus'}\\n${m['text'] ?? ''}\\n');
+      out.writeln('## ${m['role'] == 'user' ? 'Usuario' : 'FlowNexus'}\n${m['text'] ?? ''}\n');
     }
     return out.toString();
   }
