@@ -13,10 +13,9 @@ Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 1. **Datos:** reunir ejemplos originales, autorizados y revisados. No usar conversaciones privadas ni datos personales.
 2. **Validación:** ejecutar `python scripts/validate_dataset.py data/train.jsonl`.
 3. **Entrenamiento:** preparar un entorno con GPU siguiendo `requirements.txt` y ejecutar `python scripts/train_lora.py --dataset data/train.jsonl --output outputs/flownexus-neural-beta`.
-4. **Evaluación:** comparar el modelo base y el adaptado con los casos de `evaluation/beta_cases.jsonl`. No publicar si empeora en precisión, seguridad o seguimiento de instrucciones.
-5. **Evaluación:** ejecutar el mismo conjunto en base y adaptado con `python neural/scripts/evaluate_model.py --output reports/base.json` y `python neural/scripts/evaluate_model.py --adapter outputs/flownexus-neural-beta/adapter-final --output reports/beta.json`. Revisar manualmente respuestas y pruebas de código; el porcentaje de coincidencias es solo una señal básica.
-6. **Exportación:** fusionar el adaptador con el modelo base, convertir a GGUF con una versión fijada de llama.cpp y cuantizar. Registrar hashes, versiones y licencias.
-7. **Android beta:** integrar el GGUF validado como recurso descargable/instalable de la beta. Mantener una ruta de recuperación si la carga falla.
+4. **Evaluación:** ejecutar el mismo conjunto en base y adaptado con `python neural/scripts/evaluate_model.py --output reports/base.json` y `python neural/scripts/evaluate_model.py --adapter outputs/flownexus-neural-beta/adapter-final --output reports/beta.json`. Revisar manualmente respuestas y pruebas de código; el porcentaje de coincidencias es solo una señal básica.
+5. **Exportación:** fusionar el adaptador con el modelo base mediante `scripts/merge_adapter.py`, convertir a GGUF con llama.cpp fijado en el workflow y cuantizar Q4_K_M. Registrar hashes, versiones y licencias.
+6. **Android beta:** publicar el GGUF validado como asset de un GitHub Release con el nombre `flownexus-neural-q4_k_m.gguf`; ejecutar el workflow Android con `model_release_tag` para empaquetarlo en el APK. Sin esa etiqueta, el APK conserva la importación manual.
 
 ## Esquema de datos
 
