@@ -6,9 +6,9 @@ void main() {
     expect(await const WikipediaResearch().search('   '), isEmpty);
   });
 
-  test('rejects malformed language identifiers before networking', () {
-    expect(
-      () => const WikipediaResearch(language: 'es-419').search('historia'),
+  test('rejects malformed language identifiers before networking', () async {
+    await expectLater(
+      const WikipediaResearch(language: 'es-419').search('historia'),
       throwsArgumentError,
     );
   });
