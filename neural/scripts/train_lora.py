@@ -82,33 +82,33 @@ def main():
 
     def tokenize(example):
         messages = example["messages"]
-        full_ids = tokenizer(
+        encoded = tokenizer(
             render(tokenizer, messages, generation_prompt=False),
             truncation=True,
             max_length=args.max_length,
             padding="max_length",
-        )["input_ids"]
+        )
+        full_ids = encoded["input_ids"]
+        attention_mask = encoded["attention_mask"]
         prompt_ids = tokenizer(
             render(tokenizer, messages[:-1], generation_prompt=True),
             truncation=True,
             max_length=args.max_length,
-            add_special_tokens=False,
+            add_special_tokens=True,
         )["input_ids"]
         labels = list(full_ids)
         # No entrenar al modelo para repetir preguntas ni aprender el padding.
         prompt_len = min(len(prompt_ids), len(labels))
         labels[:prompt_len] = [-100] * prompt_len
         labels = [
-            token if token != tokenizer.pad_token_id else -100
-            for token in labels
+            token if attended else -100
+            for token, attended in zip(labels, attention_mask)
         ]
         if all(token == -100 for token in labels):
             raise ValueError("Un ejemplo no contiene tokens de respuesta entrenables.")
         return {
             "input_ids": full_ids,
-            "attention_mask": [
-                0 if token == tokenizer.pad_token_id else 1 for token in full_ids
-            ],
+            "attention_mask": attention_mask,
             "labels": labels,
         }
 
