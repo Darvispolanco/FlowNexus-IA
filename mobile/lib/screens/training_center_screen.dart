@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -39,7 +40,7 @@ class _TrainingCenterScreenState extends State<TrainingCenterScreen>{
   else if(ok==true&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Completa el prompt y la respuesta.')));}
   p.dispose();a.dispose();
  }
- Future<void> _export()async{final data=await _store.exportCandidates();if(data.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No hay candidatos seleccionados para exportar.')));return;}final path=await FilePicker.platform.saveFile(dialogTitle:'Exportar candidatos',fileName:'flownexus-corpus-candidates.jsonl',bytes:utf8.encode('$data\n'));if(path!=null&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Exportado. Los ejemplos aún requieren revisión y validación.')));}
+ Future<void> _export()async{final data=await _store.exportCandidates();if(data.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No hay candidatos seleccionados para exportar.')));return;}final path=await FilePicker.platform.saveFile(dialogTitle:'Exportar candidatos',fileName:'flownexus-corpus-candidates.jsonl',bytes:Uint8List.fromList(utf8.encode('$data\n')));if(path!=null&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Exportado. Los ejemplos aún requieren revisión y validación.')));}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Centro de entrenamiento'),actions:[IconButton(tooltip:'Exportar candidatos JSONL',onPressed:_export,icon:const Icon(Icons.file_upload_outlined))]),floatingActionButton:FloatingActionButton.extended(onPressed:()=>_edit(),icon:const Icon(Icons.add),label:const Text('Enseñar')),body:_loading?const Center(child:CircularProgressIndicator()):Column(children:[
   const Padding(padding:EdgeInsets.all(16),child:Card(child:Padding(padding:EdgeInsets.all(14),child:Text('Añade un prompt y su respuesta correcta para construir tu biblioteca de ejemplos. Esto guarda memoria local; NO modifica los pesos del modelo. El entrenamiento neuronal real se realizará después con un corpus revisado y una GPU.',style:TextStyle(height:1.45))))),
   if(_error!=null)Text(_error!,style:const TextStyle(color:Colors.redAccent)),
