@@ -2,7 +2,7 @@ name: Build FlowNexus Android APK
 
 on:
   push:
-    branches: [main, feat/local-brain-foundation]
+    branches: [main, feat/local-brain-foundation, beta/neural-foundation]
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
@@ -11,6 +11,11 @@ on:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+    inputs:
+      model_release_tag:
+        description: Etiqueta de GitHub Release que contiene flownexus-neural-q4_k_m.gguf (vacío = APK sin modelo empaquetado)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -73,6 +78,27 @@ jobs:
           EOF
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
+
+      - name: Download validated GGUF release asset when requested
+        if: ${{ inputs.model_release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p mobile/assets/models
+          gh release download "${{ inputs.model_release_tag }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "flownexus-neural-q4_k_m.gguf" \
+            --dir mobile/assets/models
+          test -s mobile/assets/models/flownexus-neural-q4_k_m.gguf
+          mv mobile/assets/models/flownexus-neural-q4_k_m.gguf mobile/assets/models/flownexus-neural.gguf
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("mobile/pubspec.yaml")
+          text = path.read_text()
+          if "assets/models/flownexus-neural.gguf" not in text:
+              text += "\\nflutter:\\n  assets:\\n    - assets/models/flownexus-neural.gguf\\n"
+          path.write_text(text)
+          PY
 
       - name: Resolve dependencies
         working-directory: mobile
