@@ -49,6 +49,7 @@ class _ResearchDialogState extends State<ResearchDialog> {
           return ListTile(
             title: Text(source.title),
             subtitle: Text(source.missingFields.isEmpty ? source.apa7() : 'Faltan: ${source.missingFields.join(', ')}\n${source.apa7()}'),
+            onTap: () => Navigator.pop(context, source),
             trailing: IconButton(tooltip: 'Copiar referencia APA', icon: const Icon(Icons.copy), onPressed: () async {
               await Clipboard.setData(ClipboardData(text: source.apa7()));
               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Referencia copiada.')));
