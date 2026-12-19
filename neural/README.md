@@ -36,3 +36,7 @@ El script exige al menos 500 ejemplos válidos para permitir un experimento inic
 ## Criterio de salida
 
 No etiquetar una compilación como beta funcional hasta tener: modelo GGUF versionado, licencia y procedencia documentadas, pruebas de carga Android, batería de evaluación completada, mediciones de RAM/latencia y un mecanismo de rollback.
+
+
+## Dirección estratégica: aprendizaje desde cero e investigación
+La arquitectura objetivo se documenta en [LEARNING_ARCHITECTURE.md](LEARNING_ARCHITECTURE.md). El baseline LoRA existente sirve únicamente para experimentación y comparación; no representa un modelo fundacional propio. El objetivo a largo plazo incluye un modelo pequeño inicializado aleatoriamente y entrenado con corpus licenciado, trazable y evaluado. En paralelo, la app tendrá investigación web, memoria verificable y aprendizaje continuo controlado. La recuperación de conocimiento no debe confundirse con actualización de pesos. Los datos privados no se incorporan al corpus compartido.
