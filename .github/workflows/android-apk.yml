@@ -2,7 +2,11 @@ name: Build FlowNexus Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/local-brain-foundation]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
@@ -16,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -34,9 +38,39 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms android --org com.darvispolanco --project-name flownexus .
 
-      - name: Enable Android network access
+      - name: Configure native inference requirements
         working-directory: mobile
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+          path = kts if kts.exists() else groovy
+          text = path.read_text()
+          if path.suffix == ".kts":
+              text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
+              text = text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
+              text = text.replace("ndkVersion = flutter.ndkVersion", 'ndkVersion = "28.2.13676358"')
+          else:
+              text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
+              text = text.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 36")
+              text = text.replace("ndkVersion flutter.ndkVersion", 'ndkVersion "28.2.13676358"')
+          path.write_text(text)
+          PY
+          # Los plugins Android también deben compilar contra API 36.
+          cat >> android/build.gradle.kts <<'EOF'
+          
+          subprojects {
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
+                      finalizeDsl { library ->
+                          library.compileSdk = 36
+                          library.ndkVersion = "28.2.13676358"
+                      }
+                  }
+              }
+          }
+          EOF
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
@@ -44,13 +78,17 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
-      - name: Remove generated placeholder test
+      - name: Format Flutter code
         working-directory: mobile
-        run: rm -f test/widget_test.dart
+        run: dart format lib test
 
       - name: Analyze Flutter code
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test
 
       - name: Build release APK
         working-directory: mobile

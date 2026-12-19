@@ -1,0 +1,126 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:llama_flutter_android/llama_flutter_android.dart';
+import 'package:path_provider/path_provider.dart';
+
+class LocalBrain {
+  final LlamaController _controller = LlamaController();
+  bool _loaded = false;
+  String? _modelPath;
+  bool get isLoaded => _loaded;
+  String? get modelPath => _modelPath;
+
+  Future<Directory> _modelDir() async {
+    final root = await getApplicationSupportDirectory();
+    final dir = Directory('${root.path}/models');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<bool> _isGguf(File file) async {
+    if (!await file.exists() || await file.length() < 4) return false;
+    final handle = await file.open();
+    try {
+      final magic = await handle.read(4);
+      return String.fromCharCodes(magic) == 'GGUF';
+    } finally {
+      await handle.close();
+    }
+  }
+
+  Future<String?> loadSavedModel() async {
+    final files = (await _modelDir()).listSync().whereType<File>()
+        .where((f) => f.path.toLowerCase().endsWith('.gguf')).toList();
+    files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    for (final file in files) {
+      if (!await _isGguf(file)) continue;
+      await loadModel(file.path);
+      return file.path;
+    }
+    return null;
+  }
+
+  Future<String> importModel() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['gguf'],
+    );
+    if (picked == null || picked.files.single.path == null) {
+      throw StateError('No se seleccionó un modelo.');
+    }
+
+    final source = File(picked.files.single.path!);
+    if (!await _isGguf(source)) {
+      throw const FormatException('El archivo seleccionado no contiene la cabecera GGUF válida.');
+    }
+
+    final target = File('${(await _modelDir()).path}/${source.uri.pathSegments.last}');
+    if (source.path != target.path) {
+      final temporary = File('${target.path}.importing');
+      if (await temporary.exists()) await temporary.delete();
+      try {
+        await source.copy(temporary.path);
+        if (await temporary.length() != await source.length() || !await _isGguf(temporary)) {
+          throw const FormatException('La copia del modelo no superó la verificación.');
+        }
+        // El modelo anterior solo se sustituye cuando la nueva copia está completa.
+        if (await target.exists()) await target.delete();
+        await temporary.rename(target.path);
+      } catch (_) {
+        if (await temporary.exists()) await temporary.delete();
+        rethrow;
+      }
+    }
+
+    await loadModel(target.path);
+    return target.path;
+  }
+
+  Future<void> loadModel(String path) async {
+    if (!Platform.isAndroid) {
+      throw UnsupportedError('Motor local disponible en Android.');
+    }
+    final file = File(path);
+    if (!await _isGguf(file)) {
+      throw ArgumentError('Modelo GGUF no válido o incompleto.');
+    }
+    if (_loaded) {
+      await _controller.dispose();
+      _loaded = false;
+      _modelPath = null;
+    }
+
+    final gpu = await _controller.detectGpu();
+    final freeMb = gpu.freeRamBytes ~/ (1024 * 1024);
+    final context = freeMb < 1200 ? 1024 : (freeMb < 2200 ? 2048 : 3072);
+    final layers = gpu.vulkanSupported && freeMb >= 2500 ? gpu.recommendedGpuLayers : 0;
+    await _controller.loadModel(
+      modelPath: file.path,
+      threads: Platform.numberOfProcessors.clamp(2, 4).toInt(),
+      contextSize: context,
+      gpuLayers: layers,
+    );
+    _modelPath = file.path;
+    _loaded = true;
+  }
+
+  Stream<String> answer(List<Map<String, String>> history) {
+    if (!_loaded) throw StateError('Carga primero un modelo GGUF local.');
+    final messages = history.map((m) => ChatMessage(
+      role: m['role'] ?? 'user',
+      content: m['text'] ?? '',
+    )).toList();
+    return _controller.generateChat(
+      messages: messages,
+      template: null,
+      temperature: 0.7,
+      maxTokens: 512,
+    );
+  }
+
+  Future<void> dispose() async {
+    if (_loaded) await _controller.dispose();
+    _loaded = false;
+    _modelPath = null;
+  }
+}

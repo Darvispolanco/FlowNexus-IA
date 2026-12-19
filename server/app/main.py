@@ -1,0 +1,201 @@
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+from typing import Literal
+from urllib.parse import urlparse
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .database import Base, engine, get_db
+from .models import KnowledgeItem
+
+app = FastAPI(
+    title="FlowNexus Global Knowledge API",
+    version="0.1.0",
+    description="Shared, reviewed public knowledge. Private conversations are never stored here.",
+    docs_url="/docs" if os.getenv("FLOWNEXUS_ENV", "development") != "production" else None,
+    redoc_url=None,
+)
+
+
+@app.on_event("startup")
+def create_tables():
+    Base.metadata.create_all(bind=engine)
+
+
+class CandidateInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    claim: str = Field(min_length=20, max_length=3000)
+    summary: str = Field(min_length=20, max_length=8000)
+    category: str = Field(default="general", min_length=2, max_length=80)
+    language: str = Field(default="es", pattern=r"^[a-z]{2,3}$")
+    source_urls: list[str] = Field(min_length=1, max_length=12)
+
+    @field_validator("source_urls")
+    @classmethod
+    def validate_sources(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        for value in values:
+            parsed = urlparse(value)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("Cada fuente debe ser una URL HTTP o HTTPS válida.")
+            if value not in cleaned:
+                cleaned.append(value)
+        if not cleaned:
+            raise ValueError("Se requiere al menos una fuente.")
+        return cleaned
+
+
+class KnowledgeOutput(BaseModel):
+    id: int
+    claim: str
+    summary: str
+    category: str
+    language: str
+    source_urls: list[str]
+    created_at: datetime
+
+    @classmethod
+    def from_item(cls, item: KnowledgeItem):
+        return cls(
+            id=item.id,
+            claim=item.claim,
+            summary=item.summary,
+            category=item.category,
+            language=item.language,
+            source_urls=json.loads(item.source_urls),
+            created_at=item.created_at,
+        )
+
+
+class CandidateCreated(BaseModel):
+    id: int
+    status: Literal["pending"]
+
+
+def _admin_required(authorization: str | None = Header(default=None)):
+    expected = os.getenv("FLOWNEXUS_ADMIN_TOKEN", "")
+    if len(expected) < 32:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La recepción de propuestas no está habilitada: falta configurar FLOWNEXUS_ADMIN_TOKEN.",
+        )
+    supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    import secrets
+    if not secrets.compare_digest(supplied, expected):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No autorizado.")
+
+
+def _fingerprint(claim: str) -> str:
+    normalized = re.sub(r"\s+", " ", claim).strip().casefold()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _search_terms(query: str) -> list[str]:
+    stopwords = {
+        "que", "qué", "como", "cómo", "cual", "cuál", "cuando", "donde",
+        "quien", "quién", "para", "por", "con", "sin", "una", "uno",
+        "las", "los", "del", "sobre", "the", "and", "for", "with",
+        "what", "who", "when", "where", "how", "does", "are",
+    }
+    terms = [
+        term for term in re.findall(r"\w{3,}", query.casefold())
+        if term not in stopwords
+    ]
+    return list(dict.fromkeys(terms))[:8] or [query.strip()]
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "flownexus-global-knowledge", "version": "0.1.0"}
+
+
+@app.get("/knowledge", response_model=list[KnowledgeOutput])
+def search_knowledge(
+    q: str = Query(min_length=2, max_length=300),
+    language: str | None = Query(default=None, pattern=r"^[a-z]{2,3}$"),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    # Only reviewed material is visible to every client.
+    terms = _search_terms(q)
+    matches = [
+        (KnowledgeItem.claim.ilike(f"%{term}%") | KnowledgeItem.summary.ilike(f"%{term}%"))
+        for term in terms
+    ]
+    statement = select(KnowledgeItem).where(
+        KnowledgeItem.status == "approved",
+        or_(*matches),
+    )
+    if language:
+        statement = statement.where(KnowledgeItem.language == language)
+    items = db.scalars(statement.order_by(KnowledgeItem.reviewed_at.desc()).limit(limit)).all()
+    return [KnowledgeOutput.from_item(item) for item in items]
+
+
+@app.post("/knowledge/candidates", response_model=CandidateCreated, status_code=202, dependencies=[Depends(_admin_required)])
+def submit_candidate(payload: CandidateInput, db: Session = Depends(get_db)):
+    item = KnowledgeItem(
+        claim=payload.claim,
+        summary=payload.summary,
+        category=payload.category,
+        language=payload.language,
+        source_urls=json.dumps(payload.source_urls, ensure_ascii=False),
+        fingerprint=_fingerprint(payload.claim),
+        status="pending",
+    )
+    db.add(item)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ya existe una propuesta con esta afirmación.")
+    db.refresh(item)
+    return CandidateCreated(id=item.id, status="pending")
+
+
+@app.get("/admin/candidates", dependencies=[Depends(_admin_required)])
+def list_candidates(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    items = db.scalars(
+        select(KnowledgeItem).where(KnowledgeItem.status == "pending").order_by(KnowledgeItem.created_at).limit(limit)
+    ).all()
+    return [
+        {"id": item.id, "claim": item.claim, "summary": item.summary, "category": item.category,
+         "language": item.language, "source_urls": json.loads(item.source_urls)}
+        for item in items
+    ]
+
+
+@app.post("/admin/candidates/{item_id}/approve", dependencies=[Depends(_admin_required)])
+def approve_candidate(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(KnowledgeItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Propuesta no encontrada.")
+    if item.status != "pending":
+        raise HTTPException(status_code=409, detail="La propuesta ya fue revisada.")
+    item.status = "approved"
+    item.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"id": item.id, "status": item.status}
+
+
+@app.post("/admin/candidates/{item_id}/reject", dependencies=[Depends(_admin_required)])
+def reject_candidate(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(KnowledgeItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Propuesta no encontrada.")
+    if item.status != "pending":
+        raise HTTPException(status_code=409, detail="La propuesta ya fue revisada.")
+    item.status = "rejected"
+    item.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"id": item.id, "status": item.status}
