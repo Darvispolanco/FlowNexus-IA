@@ -2,7 +2,7 @@ name: Build FlowNexus Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/local-brain-foundation]
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
@@ -49,12 +49,26 @@ jobs:
           text = path.read_text()
           if path.suffix == ".kts":
               text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
-              text = text.replace("ndkVersion = flutter.ndkVersion", 'ndkVersion = "27.0.12077973"')
+              text = text.replace("ndkVersion = flutter.ndkVersion", 'ndkVersion = "28.2.13676358"')
           else:
               text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
-              text = text.replace("ndkVersion flutter.ndkVersion", 'ndkVersion "27.0.12077973"')
+              text = text.replace("ndkVersion flutter.ndkVersion", 'ndkVersion "28.2.13676358"')
           path.write_text(text)
           PY
+          # Los plugins Android también deben compilar contra API 36.
+          cat >> android/build.gradle.kts <<'EOF'
+          
+          subprojects {
+              plugins.withId("com.android.library") {
+                  afterEvaluate {
+                      extensions.configure<com.android.build.gradle.LibraryExtension> {
+                          compileSdk = 36
+                          ndkVersion = "28.2.13676358"
+                      }
+                  }
+              }
+          }
+          EOF
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
