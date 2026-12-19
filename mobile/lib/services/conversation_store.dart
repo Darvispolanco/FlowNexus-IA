@@ -58,17 +58,17 @@ class ConversationStore {
 
   Future<List<Map<String, dynamic>>> _readIndex() async {
     final file = await _index();
-    if (!await file.exists()) return _rebuildIndex();
+    if (!await file.exists()) return await _rebuildIndex();
     try {
       final value = _unpack(await file.readAsBytes());
       if (value is! List) throw const FormatException('Índice de memoria no válido.');
       return value.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on FormatException {
-      return _rebuildIndex();
+      return await _rebuildIndex();
     } on TypeError {
-      return _rebuildIndex();
+      return await _rebuildIndex();
     } on ArgumentError {
-      return _rebuildIndex();
+      return await _rebuildIndex();
     }
   }
 
