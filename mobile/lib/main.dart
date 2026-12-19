@@ -150,7 +150,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   bool _needsResearch(String text) {
     return RegExp(
-      r'\\b(investiga|investigación|investigar|busca información|fuentes|referencias|estudio académico|últimas noticias|noticias actuales|información actualizada|datos recientes)\\b',
+      r'\b(investiga|investigación|investigar|busca información|fuentes|referencias|estudio académico|últimas noticias|noticias actuales|información actualizada|datos recientes)\b',
       caseSensitive: false,
     ).hasMatch(text);
   }
@@ -181,7 +181,7 @@ class _ChatScreenState extends State<ChatScreen> {
         try {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
-            researchContext = sources.map((s) => s.promptCitation).join('\\n\\n');
+            researchContext = sources.map((s) => s.promptCitation).join('\n\n');
           } else {
             researchContext = 'La búsqueda web no devolvió resultados verificables. No inventes fuentes.';
           }
@@ -197,7 +197,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final systemPrompt = [
         'Eres FlowNexus-IA, un asistente local de investigación, razonamiento y ejecución. Responde en español si el usuario escribe en español. Sé preciso, reconoce incertidumbre y no inventes fuentes. Esta conversación es privada: utiliza exclusivamente los mensajes de este historial y no afirmes conocer conversaciones ajenas.',
         if (researchContext.isNotEmpty)
-          'RESULTADOS DE INVESTIGACIÓN WEB (Wikipedia, consulta pública; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\\n$researchContext',
+          'RESULTADOS DE INVESTIGACIÓN WEB (Wikipedia, consulta pública; no representan toda la web). Usa solo lo que apoyen estos extractos, cita los enlaces exactos y aclara sus límites:\n$researchContext',
       ].join('\\n\\n');
       final history = [
         {'role': 'system', 'text': systemPrompt},
@@ -300,6 +300,11 @@ class _ChatScreenState extends State<ChatScreen> {
         content:const Text('Importa un modelo GGUF para ejecutar la IA dentro del teléfono. El modelo no viene dentro del APK.'),
         leading:const Icon(Icons.memory),
         actions:[TextButton(onPressed:_loadModel,child:const Text('CARGAR MODELO'))],
+      ),
+      if (_researching) const MaterialBanner(
+        content: Text('La consulta actual se envía a Wikipedia para buscar información. No se envía el historial de esta conversación.'),
+        leading: Icon(Icons.public),
+        actions: [SizedBox.shrink()],
       ),
       if(_error!=null) MaterialBanner(
         content:Text(_error!),leading:const Icon(Icons.info_outline),
