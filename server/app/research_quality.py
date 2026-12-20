@@ -202,3 +202,27 @@ def auto_publish_eligible(metrics: dict, pages: list[PageEvidence]) -> bool:
         and metrics["agreement"] >= 0.65
         and metrics["source_score"] >= 0.72
     )
+
+def relevant_excerpt(query: str, text: str, max_chars: int = 1600) -> str:
+    """Select evidence-bearing sentences after scoring the entire extracted page."""
+    query_terms = _terms(query)
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text) if len(part.strip()) >= 35]
+    ranked = []
+    for index, sentence in enumerate(sentences):
+        terms = _terms(sentence)
+        overlap = len(query_terms & terms) / max(len(query_terms), 1)
+        if overlap > 0:
+            ranked.append((overlap, index, sentence))
+    if not ranked:
+        return text[:max_chars]
+    selected = []
+    used = 0
+    for _, _, sentence in sorted(ranked, key=lambda row: (-row[0], row[1])):
+        remaining = max_chars - used
+        if remaining <= 0:
+            break
+        piece = sentence[:remaining]
+        selected.append(piece)
+        used += len(piece) + 1
+    return " … ".join(selected)[:max_chars]
+
