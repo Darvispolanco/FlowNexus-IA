@@ -30,6 +30,8 @@ jobs:
           test -s web/styles.css
           test -s web/sw.js
           test -s web/manifest.webmanifest
+          node --check web/app.js
+          node --check web/sw.js
           python3 - <<'PY'
           import json
           from pathlib import Path
