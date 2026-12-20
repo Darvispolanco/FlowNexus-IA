@@ -32,7 +32,7 @@ window.FlowNexusUI={
       notice.querySelector('p').textContent=available?'Tus mensajes se procesan en el dispositivo. Las consultas informativas pueden activar investigación web; el historial no se transmite.':'La aplicación está cargando el modelo GGUF integrado. No se enviarán mensajes a un servidor como alternativa.';
       prompt.disabled=!available;
       send.disabled=!available||busy;
-      if(Array.isArray(event.messages)&&conversation.dataset.hydrated!=='yes'){
+      if(event.runtimeReady===true&&Array.isArray(event.messages)&&conversation.dataset.hydrated!=='yes'){
         conversation.dataset.hydrated='yes';
         if(event.messages.length) document.querySelector('#welcome')?.remove();
         for(const message of event.messages) addBubble(message.role==='user'?'user':'assistant',message.text||'');
