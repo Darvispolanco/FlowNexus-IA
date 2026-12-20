@@ -11,23 +11,24 @@ MAX_CHARS = 16000
 
 
 def normalize(messages):
-    normalized = []
-    for message in messages:
-        role = message.get("role")
-        content = re.sub(r"\s+", " ", message.get("content", "")).strip()
-        normalized.append({"role": role, "content": content})
-    return normalized
+    return [
+        {
+            "role": message["role"],
+            "content": re.sub(r"\s+", " ", message["content"]).strip(),
+        }
+        for message in messages
+    ]
 
 
 def validate_messages(messages, line_no, path):
     if not isinstance(messages, list) or len(messages) < 2:
         raise ValueError(f"{path}:{line_no}: se requieren al menos dos mensajes.")
+    if any(not isinstance(message, dict) for message in messages):
+        raise ValueError(f"{path}:{line_no}: mensaje no válido.")
     if messages[0].get("role") != "user" or messages[-1].get("role") != "assistant":
         raise ValueError(f"{path}:{line_no}: debe comenzar en user y terminar en assistant.")
     previous = None
     for message in messages:
-        if not isinstance(message, dict):
-            raise ValueError(f"{path}:{line_no}: mensaje no válido.")
         role, content = message.get("role"), message.get("content")
         if role not in ALLOWED_ROLES or role == previous:
             raise ValueError(f"{path}:{line_no}: roles no válidos o no alternados.")
@@ -37,12 +38,11 @@ def validate_messages(messages, line_no, path):
 
 
 def prepare(inputs, output):
-    seen = set()
-    rows = []
+    seen, rows = set(), []
     stats = {"read": 0, "accepted": 0, "duplicates": 0, "invalid": 0}
     for path in inputs:
-        if not path.exists():
-            continue
+        if not path.is_file():
+            raise FileNotFoundError(f"No se encontró el corpus indicado: {path}")
         with path.open(encoding="utf-8") as stream:
             for line_no, raw in enumerate(stream, 1):
                 if not raw.strip():
@@ -72,7 +72,6 @@ def prepare(inputs, output):
     with temp.open("w", encoding="utf-8") as stream:
         for row in rows:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-    # Releer y verificar antes de sustituir el dataset anterior.
     with temp.open(encoding="utf-8") as stream:
         verified = [json.loads(line) for line in stream if line.strip()]
     if len(verified) != len(rows):
@@ -88,6 +87,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         result = prepare(args.inputs, args.output)
-    except ValueError as exc:
+    except (ValueError, FileNotFoundError) as exc:
         raise SystemExit(str(exc))
     print(json.dumps(result, ensure_ascii=False, indent=2))
