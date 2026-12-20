@@ -1,35 +1,23 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="FlowNexus AI: interfaz web para el asistente neuronal híbrido.">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
-  <title>FlowNexus AI</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="FlowNexus AI: asistente neuronal local con investigación web.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+<title>FlowNexus AI</title>
 </head>
 <body>
-  <main class="app">
-    <header class="topbar">
-      <div class="brand"><div class="brand-mark">FN</div><div><strong>FlowNexus AI</strong><small id="connection">Interfaz web · inicializando</small></div></div>
-      <button id="install" class="secondary" hidden>Instalar</button>
-    </header>
-    <section class="notice" id="runtimeNotice" role="status">
-      <strong>Interfaz web en preparación</strong>
-      <p>Esta versión web todavía no está conectada al motor neuronal Android. Tus mensajes no se enviarán a un servicio externo ni se simularán respuestas.</p>
-    </section>
-    <section class="conversation" id="conversation" aria-live="polite">
-      <div class="welcome"><div class="orb">✳</div><h1>Piensa. Investiga. Construye.</h1><p>La interfaz se actualizará desde GitHub Pages. El cerebro GGUF seguirá ejecutándose localmente en Android.</p></div>
-    </section>
-    <form id="composer">
-      <label class="sr-only" for="prompt">Escribe un mensaje</label>
-      <textarea id="prompt" rows="1" maxlength="12000" placeholder="Escribe a FlowNexus…" disabled></textarea>
-      <button type="submit" disabled aria-label="Enviar">↑</button>
-    </form>
-    <footer>FlowNexus AI · Motor local no conectado en esta vista previa</footer>
-  </main>
-  <script src="./app.js" defer></script>
+<main class="app">
+<header class="topbar"><div class="brand"><div class="brand-mark">FN</div><div><strong>FlowNexus AI</strong><small id="connection">Conectando con el cerebro local…</small></div></div><span id="runtime" class="runtime">Iniciando</span></header>
+<section class="notice" id="runtimeNotice" role="status"><strong>Preparando motor neuronal</strong><p>La inferencia se ejecuta en este dispositivo. Las conversaciones permanecen en el almacenamiento privado de Android.</p></section>
+<section class="conversation" id="conversation" aria-live="polite"><div class="welcome" id="welcome"><div class="orb">✳</div><h1>Piensa. Investiga. Construye.</h1><p>FlowNexus utiliza su modelo neuronal local y puede investigar preguntas informativas en la web.</p></div></section>
+<form id="composer"><label class="sr-only" for="prompt">Escribe un mensaje</label><textarea id="prompt" rows="1" maxlength="12000" placeholder="Escribe a FlowNexus…" disabled></textarea><button type="submit" disabled aria-label="Enviar">↑</button></form>
+<footer>Modelo GGUF local · Historial privado · Investigación conectada</footer>
+</main>
+<script src="./app.js" defer></script>
 </body>
 </html>
