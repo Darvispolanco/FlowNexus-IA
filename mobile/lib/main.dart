@@ -42,6 +42,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  static const bool _useWebView = true;
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _store = ConversationStore();
@@ -460,9 +461,9 @@ class _ChatScreenState extends State<ChatScreen> {
         IconButton(tooltip:'Cargar modelo local',onPressed:_loadModel,icon:const Icon(Icons.psychology_alt_outlined)),
       ],
     ),
-    body:WebViewWidget(controller: _webController),
-    /* Flutter UI fallback retained during the web migration.
-    body:_loading?const Center(child:CircularProgressIndicator()):Column(children:[
+    body: _useWebView
+        ? WebViewWidget(controller: _webController)
+        : (_loading ? const Center(child:CircularProgressIndicator()) : Column(children:[
       if(_modelPath==null) MaterialBanner(
         content:const Text('El modelo neuronal integrado no se pudo cargar. Comprueba el espacio disponible o importa otro modelo GGUF compatible.'),
         leading:const Icon(Icons.memory),
@@ -510,8 +511,7 @@ class _ChatScreenState extends State<ChatScreen> {
           )),
         ]),
       )),
-    ]),
-    */
+    ])),
   );
 
   Widget _welcome()=>Center(child:Padding(
