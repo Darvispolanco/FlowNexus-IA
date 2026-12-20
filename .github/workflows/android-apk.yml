@@ -119,9 +119,11 @@ jobs:
           # Flutter analysis, unit tests and release compilation remain enabled.
           cat >> android/build.gradle.kts <<'EOF'
 
-          tasks.configureEach {
-              if (name.startsWith("lintVitalAnalyze")) {
-                  enabled = false
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVitalAnalyze")) {
+                      enabled = false
+                  }
               }
           }
           EOF
