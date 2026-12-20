@@ -205,7 +205,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
         try {
           final results = await const WebSearch().search(text);
-          if (results.isNotEmpty) {\n            researchUrls.addAll(results.map((s) => s.url));
+          if (results.isNotEmpty) {
+            researchUrls.addAll(results.map((s) => s.url));
             researchParts.add(
               'RESULTADOS DE BÚSQUEDA WEB (DuckDuckGo; fragmentos que deben verificarse en la página original):\n'
               '${results.map((s) => s.promptCitation).join('\n\n')}',
@@ -217,7 +218,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
         try {
           final sources = await const WikipediaResearch().search(text);
-          if (sources.isNotEmpty) {\n            researchUrls.addAll(sources.map((s) => s.url));
+          if (sources.isNotEmpty) {
+            researchUrls.addAll(sources.map((s) => s.url));
             researchParts.add(
               'FUENTES ENCICLOPÉDICAS (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
             );
