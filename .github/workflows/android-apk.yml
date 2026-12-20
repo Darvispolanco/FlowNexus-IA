@@ -2,7 +2,7 @@ name: Build FlowNexus Android APK
 
 on:
   push:
-    branches: [main, feat/local-brain-foundation]
+    branches: [main, feat/local-brain-foundation, ci/verify-latest-mobile]
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
