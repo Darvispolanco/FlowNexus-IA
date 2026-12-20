@@ -191,6 +191,109 @@ async def research_search(
     return _parse_duckduckgo(response.text, limit)
 
 
+class ResearchSubmission(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    claim: str = Field(min_length=20, max_length=3000)
+    summary: str = Field(min_length=20, max_length=8000)
+    category: str = Field(default="general", min_length=2, max_length=80)
+    language: str = Field(default="es", pattern=r"^[a-z]{2,3}$")
+    source_urls: list[str] = Field(min_length=3, max_length=8)
+
+
+@app.post("/research/verify")
+async def verify_research(payload: ResearchSubmission, db: Session = Depends(get_db)):
+    """Fetch complete public pages, compare independent evidence and store a candidate."""
+    from .research_quality import fetch_page, compare_evidence, auto_publish_eligible
+
+    pages = []
+    failures = []
+    seen_domains = set()
+    for url in payload.source_urls:
+        try:
+            page = await fetch_page(url)
+            if page.domain in seen_domains:
+                continue
+            seen_domains.add(page.domain)
+            pages.append(page)
+        except (ValueError, httpx.HTTPError, OSError) as exc:
+            failures.append({"url": url, "reason": str(exc)[:240]})
+
+    if len(pages) < 2:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "No se pudieron leer al menos dos páginas independientes.", "failures": failures},
+        )
+
+    metrics = compare_evidence(payload.claim, pages)
+    eligible = auto_publish_eligible(metrics, pages)
+    automatic_enabled = os.getenv("FLOWNEXUS_AUTO_PUBLISH", "false").lower() == "true"
+    approved = eligible and automatic_enabled
+
+    item = KnowledgeItem(
+        claim=payload.claim,
+        summary=payload.summary,
+        category=payload.category,
+        language=payload.language,
+        source_urls=json.dumps([p.final_url for p in pages], ensure_ascii=False),
+        fingerprint=_fingerprint(payload.claim),
+        status="approved" if approved else "pending",
+        reviewed_at=datetime.now(timezone.utc) if approved else None,
+    )
+    db.add(item)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Esta afirmación ya existe en la biblioteca global.")
+    db.refresh(item)
+
+    return {
+        "id": item.id,
+        "status": item.status,
+        "automatic_publish_eligible": eligible,
+        "automatic_publish_enabled": automatic_enabled,
+        "metrics": metrics,
+        "sources": [
+            {
+                "title": p.title, "url": p.final_url, "domain": p.domain,
+                "author": p.author, "published": p.published,
+                "source_score": p.score, "score_reasons": p.score_reasons,
+                "claim_relevance": round(p.relevance, 3),
+                "extracted_text": p.text,
+            }
+            for p in pages
+        ],
+        "failures": failures,
+        "notice": "La puntuación es heurística; no constituye una verificación semántica infalible.",
+    }
+
+
+@app.get("/admin/training/export", dependencies=[Depends(_admin_required)])
+def export_approved_training_data(
+    limit: int = Query(default=5000, ge=1, le=20000),
+    db: Session = Depends(get_db),
+):
+    """Export approved public knowledge as JSONL-compatible supervised examples."""
+    items = db.scalars(
+        select(KnowledgeItem)
+        .where(KnowledgeItem.status == "approved")
+        .order_by(KnowledgeItem.reviewed_at.asc())
+        .limit(limit)
+    ).all()
+    rows = []
+    for item in items:
+        sources = json.loads(item.source_urls)
+        source_note = "Fuentes consultadas: " + ", ".join(sources)
+        rows.append({
+            "messages": [
+                {"role": "user", "content": f"Explica: {item.claim}"},
+                {"role": "assistant", "content": f"{item.summary}\\n\\n{source_note}"},
+            ],
+            "metadata": {"knowledge_id": item.id, "category": item.category, "language": item.language},
+        })
+    return {"count": len(rows), "format": "jsonl-compatible", "examples": rows}
+
+
 @app.get("/knowledge", response_model=list[KnowledgeOutput])
 def search_knowledge(
     q: str = Query(min_length=2, max_length=300),
