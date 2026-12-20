@@ -2,7 +2,6 @@
 """Prototipo GPT de caracteres inicializado aleatoriamente; no es un modelo listo para usuarios."""
 import argparse
 import json
-import math
 import random
 from pathlib import Path
 
@@ -89,9 +88,10 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     model.train()
     for step in range(1, args.steps + 1):
-        starts = torch.randint(0, len(ids) - block, (args.batch_size,), device=device)
-        x = torch.stack([ids[start:start + block] for start in starts])
-        y = torch.stack([ids[start + 1:start + block + 1] for start in starts])
+        # Keep slice offsets on CPU; the token tensor itself may live on CUDA.
+        starts = torch.randint(0, len(ids) - block, (args.batch_size,))
+        x = torch.stack([ids[int(start):int(start) + block] for start in starts])
+        y = torch.stack([ids[int(start) + 1:int(start) + block + 1] for start in starts])
         _, loss = model(x, y)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
