@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       dataset_path:
-        description: Ruta al corpus JSONL versionado en esta rama
+        description: Corpus manual JSONL versionado en esta rama
         required: true
         default: neural/data/train.jsonl
       use_global_knowledge:
-        description: Descargar conocimientos aprobados del backend antes de entrenar
+        description: Añadir conocimiento público aprobado del backend
         required: true
         type: boolean
         default: false
@@ -22,36 +22,15 @@ permissions:
 
 jobs:
   train-evaluate-export:
-    # Requiere un runner propio con NVIDIA CUDA; GitHub-hosted ubuntu-latest no garantiza GPU.
     runs-on: [self-hosted, linux, x64, gpu]
     timeout-minutes: 720
     env:
-      DATASET_PATH: ${{ inputs.use_global_knowledge && 'neural/data/global-approved.jsonl' || inputs.dataset_path }}
+      MANUAL_DATASET: ${{ inputs.dataset_path }}
+      DATASET_PATH: neural/data/prepared-training.jsonl
     steps:
       - uses: actions/checkout@v5
         with:
           ref: beta/neural-foundation
-
-      - name: Import approved global knowledge
-        if: ${{ inputs.use_global_knowledge }}
-        env:
-          FLOWNEXUS_API_URL: ${{ vars.FLOWNEXUS_API_URL }}
-          FLOWNEXUS_ADMIN_TOKEN: ${{ secrets.FLOWNEXUS_ADMIN_TOKEN }}
-        run: python3 neural/scripts/import_global_knowledge.py "$DATASET_PATH"
-
-      - name: Verify GPU and progressive corpus
-        run: |
-          nvidia-smi
-          test -f "$DATASET_PATH"
-          python3 neural/scripts/validate_dataset.py "$DATASET_PATH"
-          python3 - "$DATASET_PATH" <<'PY'
-          import sys
-          with open(sys.argv[1], encoding="utf-8") as stream:
-              rows = sum(1 for line in stream if line.strip())
-          if rows < 1:
-              raise SystemExit("El corpus debe contener al menos un ejemplo válido.")
-          print(f"Corpus progresivo aceptado: {rows} ejemplos. Sin umbral fijo de 500.")
-          PY
 
       - name: Set up Python
         run: |
@@ -59,6 +38,26 @@ jobs:
           . .venv/bin/activate
           python -m pip install --upgrade pip
           pip install -r neural/requirements.txt
+
+      - name: Import approved global knowledge
+        if: ${{ inputs.use_global_knowledge }}
+        env:
+          FLOWNEXUS_API_URL: ${{ vars.FLOWNEXUS_API_URL }}
+          FLOWNEXUS_ADMIN_TOKEN: ${{ secrets.FLOWNEXUS_ADMIN_TOKEN }}
+        run: |
+          . .venv/bin/activate
+          python neural/scripts/import_global_knowledge.py neural/data/global-approved.jsonl
+
+      - name: Build and validate progressive corpus
+        run: |
+          . .venv/bin/activate
+          nvidia-smi
+          INPUTS=("$MANUAL_DATASET")
+          if [ "${{ inputs.use_global_knowledge }}" = "true" ]; then
+            INPUTS+=("neural/data/global-approved.jsonl")
+          fi
+          python neural/scripts/prepare_corpus.py --output "$DATASET_PATH" "${INPUTS[@]}"
+          python neural/scripts/validate_dataset.py "$DATASET_PATH"
 
       - name: Train LoRA adapter
         run: |
@@ -91,7 +90,7 @@ jobs:
           neural/llama.cpp/build/bin/llama-quantize             neural/exports/flownexus-neural-f16.gguf             neural/exports/flownexus-neural-q4_k_m.gguf Q4_K_M
           sha256sum neural/exports/flownexus-neural-q4_k_m.gguf > neural/exports/SHA256SUMS
 
-      - name: Upload model, adapter and evaluation reports
+      - name: Upload model, adapter and reports
         uses: actions/upload-artifact@v4
         with:
           name: flownexus-neural-training-${{ github.run_number }}
