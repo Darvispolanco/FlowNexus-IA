@@ -132,7 +132,10 @@ jobs:
 
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release
+        run: >-
+          flutter build apk --release
+          --dart-define=FLOWNEXUS_KNOWLEDGE_API=https://flownexus-api-hssu.onrender.com
+          --dart-define=FLOWNEXUS_RESEARCH_API=https://flownexus-api-hssu.onrender.com
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
