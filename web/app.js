@@ -10,15 +10,15 @@ let sequence=0;
 let busy=false;
 let capabilities=null;
 
-function nativeRequest(type,payload={}) {
+function nativeRequest(type,payload={},onToken=null) {
   if(!window.FlowNexusNative?.postMessage) return Promise.reject(new Error('El motor local solo está disponible dentro de la aplicación Android.'));
   const id=String(++sequence);
   return new Promise((resolve,reject)=>{
-    pending.set(id,{resolve,reject});
+    pending.set(id,{resolve,reject,onToken});
     window.FlowNexusNative.postMessage(JSON.stringify({type,id,...payload}));
   });
 }
-window.FlowNexusBridge={getCapabilities:()=>nativeRequest('capabilities')};
+window.FlowNexusBridge={getCapabilities:()=>nativeRequest('capabilities'),getModelStatus:()=>nativeRequest('capabilities'),sendMessage:(text,handlers={})=>nativeRequest('send',{text,stream:true},handlers.onToken)};
 
 window.FlowNexusUI={
   onNativeEvent(event){
@@ -91,15 +91,11 @@ composer.addEventListener('submit',async event=>{
   addBubble('user',text);
   const output=addBubble('assistant','', 'pending');
   busy=true;send.disabled=true;prompt.disabled=true;
-  const id=String(++sequence);
   try{
-    await new Promise((resolve,reject)=>{
-      pending.set(id,{resolve,reject,onToken:token=>{
-        output.textContent+=token;
-        conversation.scrollTop=conversation.scrollHeight;
-      }});
-      window.FlowNexusNative.postMessage(JSON.stringify({type:'send',id,text,stream:true}));
-    });
+    await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
+      output.textContent+=token;
+      conversation.scrollTop=conversation.scrollHeight;
+    }});
     output.classList.remove('pending');
   }catch(error){
     output.classList.remove('pending');output.classList.add('error');
