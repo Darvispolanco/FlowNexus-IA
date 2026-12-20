@@ -201,7 +201,7 @@ class ResearchInspectInput(BaseModel):
 async def inspect_research_pages(payload: ResearchInspectInput):
     """Read complete public HTML pages and return extracted evidence for local synthesis."""
     import asyncio
-    from .research_quality import fetch_page, compare_evidence
+    from .research_quality import fetch_page, compare_evidence, relevant_excerpt
 
     async def inspect(url):
         try:
