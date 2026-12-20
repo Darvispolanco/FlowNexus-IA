@@ -167,7 +167,24 @@ class _ChatScreenState extends State<ChatScreen> {
 
   bool _shouldResearch(String text) {
     final normalized = text.trim().toLowerCase();
-    if (RegExp(r'^(hola|buenas|buenos días|buenas tardes|buenas noches|hey|gracias|ok|estás ahí)[.!? ]*
+    final greeting = RegExp(
+      r'^(hola|buenas|buenos días|buenas tardes|buenas noches|hey|gracias|ok|estás ahí)[.!? ]*$',
+    );
+    if (greeting.hasMatch(normalized)) return false;
+
+    // Evita búsquedas externas para operaciones y problemas matemáticos
+    // elementales; así no se llena innecesariamente la ventana del modelo.
+    final mathTerms = RegExp(
+      r'\b(cuánto es|cuanto es|calcula|calcular|suma|resta|multiplica|multiplicación|divide|división|porcentaje|ganancia|resultado|operación|resuelve)\b',
+    );
+    final hasNumbers = RegExp(r'\d').hasMatch(normalized);
+    final mathSymbols = RegExp(r'[0-9][0-9., ]*[+*/=×÷%-]').hasMatch(normalized);
+    if (hasNumbers && (mathTerms.hasMatch(normalized) || mathSymbols)) {
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
