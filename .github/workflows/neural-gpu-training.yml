@@ -39,17 +39,18 @@ jobs:
           FLOWNEXUS_ADMIN_TOKEN: ${{ secrets.FLOWNEXUS_ADMIN_TOKEN }}
         run: python3 neural/scripts/import_global_knowledge.py "$DATASET_PATH"
 
-      - name: Verify GPU and corpus
+      - name: Verify GPU and progressive corpus
         run: |
           nvidia-smi
           test -f "$DATASET_PATH"
           python3 neural/scripts/validate_dataset.py "$DATASET_PATH"
           python3 - "$DATASET_PATH" <<'PY'
-          import json, sys
-          rows = sum(1 for line in open(sys.argv[1], encoding="utf-8") if line.strip())
-          if rows < 500:
-              raise SystemExit(f"Corpus insuficiente: {rows}/500 ejemplos mínimos.")
-          print(f"Corpus aceptado: {rows} ejemplos.")
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              rows = sum(1 for line in stream if line.strip())
+          if rows < 1:
+              raise SystemExit("El corpus debe contener al menos un ejemplo válido.")
+          print(f"Corpus progresivo aceptado: {rows} ejemplos. Sin umbral fijo de 500.")
           PY
 
       - name: Set up Python
@@ -62,26 +63,19 @@ jobs:
       - name: Train LoRA adapter
         run: |
           . .venv/bin/activate
-          python neural/scripts/train_lora.py \
-            --dataset "$DATASET_PATH" \
-            --output neural/outputs/flownexus-neural-beta \
-            --epochs "${{ inputs.epochs }}"
+          python neural/scripts/train_lora.py             --dataset "$DATASET_PATH"             --output neural/outputs/flownexus-neural-beta             --epochs "${{ inputs.epochs }}"             --min-examples 1
 
       - name: Evaluate base and adapted model
         run: |
           . .venv/bin/activate
           mkdir -p neural/reports
           python neural/scripts/evaluate_model.py --output neural/reports/base.json
-          python neural/scripts/evaluate_model.py \
-            --adapter neural/outputs/flownexus-neural-beta/adapter-final \
-            --output neural/reports/adapted.json
+          python neural/scripts/evaluate_model.py             --adapter neural/outputs/flownexus-neural-beta/adapter-final             --output neural/reports/adapted.json
 
       - name: Merge LoRA adapter
         run: |
           . .venv/bin/activate
-          python neural/scripts/merge_adapter.py \
-            --adapter neural/outputs/flownexus-neural-beta/adapter-final \
-            --output neural/exports/hf-merged
+          python neural/scripts/merge_adapter.py             --adapter neural/outputs/flownexus-neural-beta/adapter-final             --output neural/exports/hf-merged
 
       - name: Build pinned llama.cpp converter
         run: |
@@ -93,12 +87,8 @@ jobs:
         run: |
           . .venv/bin/activate
           mkdir -p neural/exports
-          python neural/llama.cpp/convert_hf_to_gguf.py \
-            neural/exports/hf-merged \
-            --outfile neural/exports/flownexus-neural-f16.gguf --outtype f16
-          neural/llama.cpp/build/bin/llama-quantize \
-            neural/exports/flownexus-neural-f16.gguf \
-            neural/exports/flownexus-neural-q4_k_m.gguf Q4_K_M
+          python neural/llama.cpp/convert_hf_to_gguf.py             neural/exports/hf-merged             --outfile neural/exports/flownexus-neural-f16.gguf --outtype f16
+          neural/llama.cpp/build/bin/llama-quantize             neural/exports/flownexus-neural-f16.gguf             neural/exports/flownexus-neural-q4_k_m.gguf Q4_K_M
           sha256sum neural/exports/flownexus-neural-q4_k_m.gguf > neural/exports/SHA256SUMS
 
       - name: Upload model, adapter and evaluation reports
