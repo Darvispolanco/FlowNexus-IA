@@ -223,7 +223,8 @@ async def inspect_research_pages(payload: ResearchInspectInput):
                 "author": p.author, "published": p.published,
                 "source_score": p.score, "score_reasons": p.score_reasons,
                 "query_relevance": round(p.relevance, 3),
-                "content": relevant_excerpt(payload.query, p.text),\n                "content_chars_analyzed": len(p.text),
+                "content": relevant_excerpt(payload.query, p.text),
+                "content_chars_analyzed": len(p.text),
             }
             for p in pages
         ],
