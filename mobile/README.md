@@ -42,20 +42,33 @@ aprobados son visibles para todos los usuarios. Las propuestas pendientes o rech
 no aparecen en búsquedas públicas. La recepción y aprobación de propuestas requieren
 el token administrativo del servidor; ese secreto nunca debe incluirse en el APK.
 
-## Compilar con los servicios conectados
+## Backend conectado
 
-Después de desplegar el backend en HTTPS con una base de datos persistente:
+El backend ya está desplegado en Render con HTTPS:
 
-\`\`\`bash
-flutter build apk --release \\
-  --dart-define=FLOWNEXUS_KNOWLEDGE_API=https://TU-DOMINIO \\
-  --dart-define=FLOWNEXUS_RESEARCH_API=https://TU-DOMINIO
-\`\`\`
+- API: https://flownexus-api-hssu.onrender.com
+- Estado: https://flownexus-api-hssu.onrender.com/health
+- Investigación web: `GET /research/search`
+- Conocimiento global aprobado: `GET /knowledge`
 
-No hay un dominio de producción configurado todavía. El código del backend está en
-\`server/\`, pero GitHub no lo aloja automáticamente. Hace falta desplegar el contenedor,
-configurar PostgreSQL, HTTPS, secretos y límites de tráfico antes de que los usuarios
-puedan compartir conocimiento en tiempo real.
+El workflow de Android configura automáticamente estas variables al compilar:
+
+- `FLOWNEXUS_KNOWLEDGE_API=https://flownexus-api-hssu.onrender.com`
+- `FLOWNEXUS_RESEARCH_API=https://flownexus-api-hssu.onrender.com`
+
+Para una compilación manual:
+
+```bash
+flutter build apk --release \
+  --dart-define=FLOWNEXUS_KNOWLEDGE_API=https://flownexus-api-hssu.onrender.com \
+  --dart-define=FLOWNEXUS_RESEARCH_API=https://flownexus-api-hssu.onrender.com
+```
+
+La base PostgreSQL actual es del plan gratuito y tiene vencimiento previsto para el
+19 de enero de 2027. No debe tratarse como almacenamiento permanente; antes de ese
+límite habrá que migrar a una base persistente o renovar el servicio según las opciones
+disponibles. El token administrativo permanece únicamente en Render y nunca debe
+incluirse en el APK.
 
 ## Requisitos
 
