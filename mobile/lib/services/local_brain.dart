@@ -160,17 +160,61 @@ class LocalBrain {
     _loaded = true;
   }
 
+  /// Limita el contexto para evitar que llama.cpp rechace el prompt
+  /// cuando el historial y los resultados de investigación exceden la ventana.
+  List<Map<String, String>> _fitPrompt(List<Map<String, String>> history) {
+    final valid = history.where((m) {
+      final role = m['role'];
+      return const {'system', 'user', 'assistant'}.contains(role) &&
+          (m['text'] ?? '').trim().isNotEmpty;
+    }).toList();
+
+    // Conserva siempre las instrucciones del sistema y los turnos más recientes.
+    final system = valid.where((m) => m['role'] == 'system').toList();
+    final turns = valid.where((m) => m['role'] != 'system').toList();
+    final recent = turns.length > 6
+        ? turns.sublist(turns.length - 6)
+        : turns;
+    final selected = <Map<String, String>>[...system, ...recent];
+
+    const totalBudget = 7000;
+    var remaining = totalBudget;
+    final result = <Map<String, String>>[];
+    for (var i = 0; i < selected.length; i++) {
+      final item = selected[i];
+      final isSystem = item['role'] == 'system';
+      final perMessageLimit = isSystem ? 2200 : 1400;
+      final text = (item['text'] ?? '').trim();
+      final allowance = remaining < perMessageLimit ? remaining : perMessageLimit;
+      if (allowance <= 0) continue;
+      final clipped = text.length > allowance
+          ? '${text.substring(0, allowance)}…'
+          : text;
+      result.add({
+        'role': item['role']!,
+        'text': clipped,
+      });
+      remaining -= clipped.length;
+    }
+    return result;
+  }
+
   Stream<String> answer(List<Map<String, String>> history) {
     if (!_loaded) throw StateError('Carga primero un modelo GGUF local.');
-    final messages = history.map((m) => ChatMessage(
-      role: m['role'] ?? 'user',
-      content: m['text'] ?? '',
+    final messages = _fitPrompt(history).map((m) => ChatMessage(
+      role: m['role']!,
+      content: m['text']!,
     )).toList();
+    if (messages.isEmpty || !messages.any((m) => m.role == 'user')) {
+      throw ArgumentError('El prompt no contiene un mensaje de usuario válido.');
+    }
+    // SmolLM2-Instruct utiliza ChatML. No depender de la autodetección:
+    // el archivo se renombra al integrarlo en el APK y pierde su nombre original.
     return _controller.generateChat(
       messages: messages,
-      template: null,
+      template: 'chatml',
       temperature: 0.7,
-      maxTokens: 512,
+      maxTokens: 256,
     );
   }
 
