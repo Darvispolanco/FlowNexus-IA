@@ -7,6 +7,11 @@ on:
         description: Ruta al corpus JSONL versionado en esta rama
         required: true
         default: neural/data/train.jsonl
+      use_global_knowledge:
+        description: Descargar conocimientos aprobados del backend antes de entrenar
+        required: true
+        type: boolean
+        default: false
       epochs:
         description: Número de épocas
         required: true
@@ -20,17 +25,26 @@ jobs:
     # Requiere un runner propio con NVIDIA CUDA; GitHub-hosted ubuntu-latest no garantiza GPU.
     runs-on: [self-hosted, linux, x64, gpu]
     timeout-minutes: 720
+    env:
+      DATASET_PATH: ${{ inputs.use_global_knowledge && 'neural/data/global-approved.jsonl' || inputs.dataset_path }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: beta/neural-foundation
 
+      - name: Import approved global knowledge
+        if: ${{ inputs.use_global_knowledge }}
+        env:
+          FLOWNEXUS_API_URL: ${{ vars.FLOWNEXUS_API_URL }}
+          FLOWNEXUS_ADMIN_TOKEN: ${{ secrets.FLOWNEXUS_ADMIN_TOKEN }}
+        run: python3 neural/scripts/import_global_knowledge.py "$DATASET_PATH"
+
       - name: Verify GPU and corpus
         run: |
           nvidia-smi
-          test -f "${{ inputs.dataset_path }}"
-          python3 neural/scripts/validate_dataset.py "${{ inputs.dataset_path }}"
-          python3 - "${{ inputs.dataset_path }}" <<'PY'
+          test -f "$DATASET_PATH"
+          python3 neural/scripts/validate_dataset.py "$DATASET_PATH"
+          python3 - "$DATASET_PATH" <<'PY'
           import json, sys
           rows = sum(1 for line in open(sys.argv[1], encoding="utf-8") if line.strip())
           if rows < 500:
@@ -49,7 +63,7 @@ jobs:
         run: |
           . .venv/bin/activate
           python neural/scripts/train_lora.py \
-            --dataset "${{ inputs.dataset_path }}" \
+            --dataset "$DATASET_PATH" \
             --output neural/outputs/flownexus-neural-beta \
             --epochs "${{ inputs.epochs }}"
 
