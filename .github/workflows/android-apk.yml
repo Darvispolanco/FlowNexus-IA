@@ -90,6 +90,19 @@ jobs:
               }
           }
           EOF
+          # JNI resolves Java callback methods by their original names.
+          # Keep release builds from renaming or removing those methods.
+          cat >> android/app/build.gradle.kts <<'EOF'
+          
+          android {
+              buildTypes {
+                  getByName("release") {
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
+              }
+          }
+          EOF
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
