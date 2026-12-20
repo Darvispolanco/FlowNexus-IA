@@ -371,7 +371,7 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
     body:_loading?const Center(child:CircularProgressIndicator()):Column(children:[
       if(_modelPath==null) MaterialBanner(
-        content:const Text('Importa un modelo GGUF para ejecutar la IA dentro del teléfono. El modelo no viene dentro del APK.'),
+        content:const Text('El modelo neuronal integrado no se pudo cargar. Comprueba el espacio disponible o importa otro modelo GGUF compatible.'),
         leading:const Icon(Icons.memory),
         actions:[TextButton(onPressed:_loadModel,child:const Text('CARGAR MODELO'))],
       ),
