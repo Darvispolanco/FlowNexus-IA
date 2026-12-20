@@ -1,38 +1,37 @@
-# FlowNexus Neural — Beta de modelo
+# FlowNexus Neural — aprendizaje progresivo
 
-Estado: **infraestructura inicial; todavía no existe un modelo FlowNexus entrenado ni un APK beta con pesos integrados**.
+## Estado
 
-## Objetivo
+Infraestructura experimental. No se ha entrenado ni publicado todavía un modelo FlowNexus propio. La app dispone de un Centro de entrenamiento que guarda ejemplos localmente en el teléfono.
 
-Crear una variante especializada de FlowNexus para pruebas. La ruta LoRA usa como punto de partida `Qwen/Qwen3-0.6B` (Apache-2.0, sujeto a conservar los avisos de licencia). El modelo base no es propiedad de FlowNexus; la identidad de FlowNexus se construirá mediante datos propios, evaluación, adaptadores, herramientas y versiones posteriores.
+## Cómo crece el conocimiento
 
-Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+1. En la app abre **Centro de entrenamiento** y pulsa **Enseñar**.
+2. Escribe el prompt/pregunta y la respuesta esperada.
+3. **Solo mi dispositivo** conserva el ejemplo privado en el teléfono y nunca lo exporta.
+4. **Candidato para el corpus** marca un ejemplo escrito por el usuario para exportarlo manualmente. La exportación no lo publica ni lo entrena por sí sola.
+5. Exporta los candidatos como JSONL desde el Centro de entrenamiento y revisa el archivo antes de incorporarlo a `neural/data/train.jsonl` en una rama privada/autorizada.
+6. El workflow GPU une el corpus manual con el conocimiento global aprobado (si se activa), elimina duplicados y valida los ejemplos antes del entrenamiento.
 
-## Fases
+No se envían chats ni ejemplos privados al backend. La exportación de candidatos es una acción manual y explícita. No incorpores datos personales, mensajes de terceros ni material sin autorización.
 
-1. **Datos:** reunir ejemplos originales, autorizados y revisados. No usar conversaciones privadas ni datos personales.
-2. **Validación:** ejecutar `python scripts/validate_dataset.py data/train.jsonl`.
-3. **Entrenamiento progresivo:** preparar un entorno con GPU siguiendo `requirements.txt` y ejecutar `python scripts/train_lora.py --dataset data/train.jsonl --output outputs/flownexus-neural-beta`. El mínimo técnico predeterminado es **1 ejemplo**; no existe una barrera fija de 500.
-4. **Evaluación:** ejecutar `python neural/scripts/evaluate_model.py --output reports/base.json` y la misma orden con `--adapter outputs/flownexus-neural-beta/adapter-final`. Revisar manualmente respuestas y pruebas; las coincidencias de palabras son solo una señal básica.
-5. **Exportación:** fusionar el adaptador con el modelo base mediante `scripts/merge_adapter.py`, convertir a GGUF con llama.cpp fijado en el workflow y cuantizar Q4_K_M. Registrar hashes, versiones y licencias.
-6. **Android beta:** publicar el GGUF validado como asset de un GitHub Release con el nombre `flownexus-neural-q4_k_m.gguf`; ejecutar el workflow Android con `model_release_tag`. Sin esa etiqueta, el APK conserva la importación manual.
+## Preparar corpus local
 
-## Aprendizaje incremental y límites
+```bash
+python neural/scripts/prepare_corpus.py \
+  --output neural/data/prepared-training.jsonl \
+  neural/data/train.jsonl neural/data/global-approved.jsonl
+python neural/scripts/validate_dataset.py neural/data/prepared-training.jsonl
+```
 
-El corpus puede comenzar con un solo ejemplo y crecer conforme se incorporen nuevos ejemplos revisados. Con 1 ejemplo, el entrenamiento usa todos los datos para entrenar y omite la evaluación separada; con 2 o más, reserva una parte para evaluación. Los conjuntos diminutos sirven para comprobar el flujo técnico, no para producir un asistente competente: pueden causar memorización y sobreajuste. A medida que el corpus crezca, se debe mantener un conjunto de evaluación independiente y representativo, no reutilizarlo como entrenamiento.
+El preparador normaliza espacios, comprueba roles user/assistant, elimina duplicados y escribe un archivo temporal verificado antes de sustituir el resultado. Ante un ejemplo inválido falla sin sobrescribir un corpus anterior válido.
 
-No se debe confundir guardar una enseñanza con modificar inmediatamente los pesos neuronales. Las enseñanzas se almacenan primero en el corpus o la biblioteca de conocimiento; una ejecución de entrenamiento posterior genera una nueva versión del adaptador. El entrenamiento requiere GPU CUDA compatible y puede consumir bastante memoria y almacenamiento. El teléfono Android será el dispositivo de inferencia, no el entorno de entrenamiento.
+## Entrenamiento progresivo
 
-El modelo base inicial de 0.6B no garantiza superar modelos grandes. Se medirán calidad, cobertura, latencia y consumo con pruebas reproducibles. La ruta de entrenamiento desde cero es independiente de LoRA y seguirá desarrollándose gradualmente.
+La ruta LoRA permite desde 1 ejemplo, sin umbral fijo de 500. Con un ejemplo no existe evaluación separada; con dos o más se reserva una fracción para evaluación. Los conjuntos pequeños solo sirven para validar el proceso y pueden producir sobreajuste. Se debe ampliar gradualmente el corpus y mantener una evaluación independiente representativa.
 
-## Privacidad de beta
+La ejecución requiere un runner propio con NVIDIA CUDA. El teléfono ejecuta inferencia, no entrenamiento LoRA.
 
-- No recopilar conversaciones automáticamente.
-- Los informes de fallos deben excluir mensajes y datos identificativos por defecto.
-- La participación debe ser voluntaria y limitada a testers autorizados.
-- No publicar adaptadores o corpus hasta revisar licencia, privacidad y calidad.
-- Los conocimientos compartidos se guardan en la API global solo después de revisión; no se incorporan automáticamente a los pesos del modelo.
+## Licencia y privacidad
 
-## Criterio de salida
-
-No etiquetar una compilación como beta funcional hasta tener: modelo GGUF versionado, licencia y procedencia documentadas, pruebas de carga Android, batería de evaluación completada, mediciones de RAM/latencia y un mecanismo de rollback.
+La base inicial experimental es Qwen3-0.6B. Revisar y conservar su licencia y avisos antes de redistribuir pesos o adaptadores. Los ejemplos deben ser originales o tener permiso/licencia. Nunca usar conversaciones privadas para entrenamiento global.
