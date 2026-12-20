@@ -118,6 +118,7 @@ class _ChatScreenState extends State<ChatScreen> {
     'modelLoaded': _brain.isLoaded,
     'researchAvailable': true,
     'privateHistory': true,
+    'runtimeReady': !_loading,
     'messages': _messages,
     'status': _brain.isLoaded ? 'Motor neuronal local activo' : 'Cargando el modelo neuronal local',
   };
