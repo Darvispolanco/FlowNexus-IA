@@ -64,7 +64,7 @@ class ResearchPageService {
       if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && !unique.contains(value)) {
         unique.add(value);
       }
-      if (unique.length == 6) break;
+      if (unique.length == 3) break;
     }
     if (unique.length < 2) return null;
 
