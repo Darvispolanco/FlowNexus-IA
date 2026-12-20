@@ -71,6 +71,28 @@ jobs:
               }
           }
           EOF
+          # JNI calls may reference Kotlin callbacks by their JVM signatures.
+          # Preserve the plugin and callback interfaces when R8 is enabled.
+          cat > android/app/flow-nexus-jni.pro <<'EOF'
+          -keep class com.write4me.llama_flutter_android.** { *; }
+          -keep interface kotlin.jvm.functions.Function1 { *; }
+          -keep class * implements kotlin.jvm.functions.Function1 { *; }
+          -keepclassmembers class * {
+              public java.lang.Object invoke(java.lang.Object);
+          }
+          EOF
+          python3 - <<'PYRULES'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              raise SystemExit("Expected Kotlin Gradle build file")
+          s = p.read_text()
+          marker = 'getByName("release") {'
+          if marker not in s:
+              raise SystemExit("Release build type not found")
+          s = s.replace(marker, marker + '\\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "flow-nexus-jni.pro")', 1)
+          p.write_text(s)
+          PYRULES
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
