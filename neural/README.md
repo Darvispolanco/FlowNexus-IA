@@ -42,3 +42,21 @@ No etiquetar una compilación como beta funcional hasta tener: modelo GGUF versi
 La arquitectura objetivo se documenta en [LEARNING_ARCHITECTURE.md](LEARNING_ARCHITECTURE.md). FlowNexus será principalmente online: investigará en Internet, contrastará fuentes y sincronizará una biblioteca global para que el conocimiento validado esté disponible a todos los usuarios. La biblioteca personal permanecerá aislada. La app no necesita ser completamente offline; la caché local será una capacidad complementaria para continuidad limitada.
 
 El baseline LoRA existente sirve únicamente para experimentación y comparación; no representa un modelo fundacional propio. El objetivo a largo plazo incluye un modelo pequeño inicializado aleatoriamente y entrenado con corpus licenciado, trazable y evaluado. La investigación y la actualización de la biblioteca pueden ocurrir continuamente, pero no deben confundirse con la actualización de pesos. Los conocimientos globales requieren validación, control de licencias y privacidad antes de compartirse o entrar en un corpus de entrenamiento. Las conversaciones privadas no se incorporan automáticamente.
+
+## Primer arranque desde cero: «hola»
+
+El mínimo de 500 ejemplos **no se aplica al entrenamiento desde cero**. Ese umbral pertenece exclusivamente al experimento LoRA sobre Qwen y no debe bloquear el primer prototipo FlowNexus inicializado aleatoriamente.
+
+Se añadió `scripts/bootstrap_from_scratch.py`, un GPT diminuto de caracteres con pesos inicializados aleatoriamente. Puede empezar con una sola conversación como `data/bootstrap.example.jsonl`:
+
+```bash
+pip install torch
+python scripts/bootstrap_from_scratch.py \
+  --dataset neural/data/bootstrap.example.jsonl \
+  --output neural/outputs/bootstrap-hola \
+  --steps 300
+```
+
+Este primer paso demuestra que se inicializa y optimiza un modelo propio sin importar pesos preentrenados. Con solo «hola» aprenderá principalmente a memorizar esa secuencia; **no** adquirirá comprensión general, no será todavía un chatbot útil y el checkpoint `.pt` no es un GGUF instalable en Android.
+
+La evolución correcta es incremental: comenzar con el ejemplo mínimo, ampliar el corpus original y autorizado, aumentar vocabulario/contexto/capacidad, separar validación y evaluación, guardar checkpoints versionados y medir resultados antes de integrar nada en la APK. No se elimina la validación de estructura, duplicados, licencias o privacidad. El workflow LoRA conserva su umbral propio de 500 porque es otra ruta experimental.
