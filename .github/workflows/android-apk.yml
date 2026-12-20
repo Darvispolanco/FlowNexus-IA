@@ -155,6 +155,37 @@ jobs:
           --dart-define=FLOWNEXUS_KNOWLEDGE_API=https://flownexus-api-hssu.onrender.com
           --dart-define=FLOWNEXUS_RESEARCH_API=https://flownexus-api-hssu.onrender.com
 
+      - name: Verify neural model is embedded in final APK
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          apk = Path("build/app/outputs/flutter-apk/app-release.apk")
+          if not apk.is_file():
+              raise SystemExit("No se generó el APK release.")
+          expected_size = 105454144
+          with ZipFile(apk) as archive:
+              candidates = [
+                  item for item in archive.infolist()
+                  if item.filename.endswith("assets/models/flownexus-neural.gguf")
+              ]
+              if len(candidates) != 1:
+                  raise SystemExit(f"Se esperaba exactamente un GGUF integrado; encontrados: {len(candidates)}")
+              model = candidates[0]
+              if model.file_size != expected_size:
+                  raise SystemExit(f"El GGUF dentro del APK tiene tamaño inesperado: {model.file_size}")
+              with archive.open(model) as handle:
+                  import hashlib
+                  digest = hashlib.sha256()
+                  while chunk := handle.read(1024 * 1024):
+                      digest.update(chunk)
+              expected_hash = "ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747"
+              if digest.hexdigest() != expected_hash:
+                  raise SystemExit("El GGUF dentro del APK no coincide con el SHA-256 esperado.")
+          print(f"APK verificado: {apk.stat().st_size} bytes; modelo GGUF integrado: {model.file_size} bytes.")
+          PY
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
