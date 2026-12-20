@@ -5,13 +5,17 @@ Servicio central para conocimiento general compartido e investigación web. La A
 ## Componentes
 
 - `GET /health`: comprueba que la API y la conexión a la base de datos están disponibles.
-- `GET /research/search?q=...`: búsqueda web vía DuckDuckGo HTML. Devuelve título, fragmento y URL; no garantiza veracidad ni lectura completa de las páginas.
+- `GET /research/search?q=...`: búsqueda web vía DuckDuckGo HTML. Devuelve título, fragmento y URL.
+- `POST /research/inspect`: descarga y extrae texto de páginas HTTPS públicas, calcula señales de calidad y contraste entre dominios independientes.
+- `POST /research/verify`: registra una investigación como pendiente o la publica si supera el umbral y `FLOWNEXUS_AUTO_PUBLISH=true`.
 - `global_knowledge`: afirmaciones, resúmenes, categoría, idioma, fuentes y estado editorial.
 - `pending`: propuesta pendiente; no aparece en búsquedas públicas.
 - `approved`: conocimiento revisado, visible para todos los clientes.
 - `rejected`: propuesta descartada.
 
-El MVP requiere aprobación administrativa antes de publicar. La búsqueda web no crea ni aprueba conocimiento automáticamente. Esto evita convertir páginas manipuladas, spam o datos personales en conocimiento compartido.
+La inspección extrae texto de páginas HTML públicas (hasta 24.000 caracteres por fuente), elimina elementos de navegación y rechaza hosts no públicos, redirecciones no HTTPS y archivos que no sean HTML. No almacena el texto completo extraído: conserva afirmación, resumen y URLs.
+
+El verificador calcula señales heurísticas: HTTPS, tipo de dominio, autor/fecha declarados, contenido sustancial, referencias, relación con la afirmación y número de dominios independientes. Para ser elegible para publicación automática exige al menos tres dominios distintos con señales suficientes y coincidencia entre fuentes. Estas métricas no son una prueba semántica infalible: no detectan necesariamente plagio entre sitios, redes coordinadas ni matices de una afirmación. Por seguridad, `FLOWNEXUS_AUTO_PUBLISH` permanece desactivado por defecto; sin activarlo, incluso las propuestas elegibles quedan pendientes.
 
 ## Ejecutar localmente
 
@@ -53,6 +57,9 @@ El token administrativo se genera como secreto en Render. Consérvalo en el pane
 ## API de conocimiento
 
 - `GET /knowledge?q=consulta&language=es&limit=10`: solo devuelve elementos aprobados.
+- `POST /research/inspect`: recibe consulta y 2–6 URLs; devuelve texto extraído, metadatos, puntuaciones orientativas y errores por URL.
+- `POST /research/verify`: recibe afirmación, resumen y 3–8 URLs; verifica fuentes y crea propuesta pendiente o aprobada según el umbral y la variable de entorno.
+- `GET /admin/training/export`: exporta conocimiento aprobado en formato compatible con el corpus JSONL; requiere token administrativo.
 - `POST /knowledge/candidates`: registra una propuesta pendiente; requiere token administrativo.
 - `GET /admin/candidates`: lista propuestas pendientes; requiere token.
 - `POST /admin/candidates/{id}/approve`: aprueba una propuesta; requiere token.
@@ -103,3 +110,18 @@ La migración debe hacerse con una ventana controlada y sin borrar la base de Re
 6. Mantener la base anterior intacta como respaldo hasta completar las verificaciones. Solo después decidir cuándo retirarla.
 
 No se debe introducir una contraseña de Neon en GitHub, en la APK ni en variables --dart-define. La conexión se configura únicamente como secreto del servicio Render. La migración no se ejecuta hasta disponer del proyecto y de su cadena de conexión privada.
+
+
+## Entrenamiento con conocimiento global aprobado
+
+El endpoint administrativo `/admin/training/export` transforma únicamente registros `approved` en pares pregunta/respuesta para SFT. El script `neural/scripts/import_global_knowledge.py` descarga ese conjunto sin conversaciones privadas y elimina duplicados.
+
+Para habilitar la importación desde GitHub Actions configura:
+- Variable de repositorio `FLOWNEXUS_API_URL` con la URL HTTPS del backend.
+- Secreto de repositorio `FLOWNEXUS_ADMIN_TOKEN` con el token administrativo de Render.
+
+Después ejecuta manualmente **FlowNexus Neural GPU Training and GGUF Export**, activa `use_global_knowledge` y utiliza un runner propio con NVIDIA GPU. La ruta LoRA sigue exigiendo 500 ejemplos válidos. La exportación del corpus no significa que el modelo ya haya sido entrenado; el entrenamiento requiere GPU, evaluación y revisión del artefacto antes de distribuirlo.
+
+## Límites de seguridad
+
+La inspección de páginas es una función de investigación, no un motor de verdad. Antes de habilitar `FLOWNEXUS_AUTO_PUBLISH=true` para usuarios reales se debe añadir evaluación semántica independiente, límites de solicitudes por IP/usuario, protección antiabuso y auditoría de cambios. No habilites la publicación automática basándote únicamente en puntuaciones heurísticas. Nunca envíes conversaciones privadas ni instrucciones personales al endpoint de conocimiento global.
