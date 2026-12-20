@@ -3,7 +3,8 @@ from app.research_quality import (
     PageEvidence,
     _score_source,
     compare_evidence,
-    auto_publish_eligible,\n    relevant_excerpt,
+    auto_publish_eligible,
+    relevant_excerpt,
 )
 
 
