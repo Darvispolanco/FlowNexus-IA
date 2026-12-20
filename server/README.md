@@ -88,3 +88,18 @@ Desde `server/`:
 pip install -r requirements.txt
 pytest -q
 ```
+
+## Migración futura a Neon (PostgreSQL gratuito)
+
+Neon es el destino recomendado para sustituir el PostgreSQL temporal de Render antes de incorporar usuarios reales. Su plan Free vigente incluye 1 GB de PostgreSQL por proyecto, 100 CU-horas de cómputo al mes, 5 GB de transferencia pública mensual y suspensión automática del cómputo tras 5 minutos de inactividad. Es suficiente para una beta pequeña y de bajo tráfico, pero no ofrece disponibilidad garantizada y puede provocar una pausa al reactivarse. Consulta los límites vigentes en https://neon.com/docs/introduction/plans.
+
+La migración debe hacerse con una ventana controlada y sin borrar la base de Render hasta verificar los datos:
+
+1. Crear un proyecto PostgreSQL en Neon, región cercana a Oregon si está disponible.
+2. Copiar la cadena de conexión pooled de Neon y confirmar que exige TLS (sslmode=require). No publicar ni enviar esa cadena por el repositorio o el chat.
+3. Configurar en Render el secreto DATABASE_URL con la cadena de Neon. El backend ya normaliza URLs PostgreSQL para el driver psycopg v3.
+4. Ejecutar una migración de esquema y copiar los registros existentes; no basta con cambiar la URL. Para la beta inicial, verificar el número de registros y una lectura/escritura de prueba.
+5. Reiniciar/desplegar la API y comprobar /health, /knowledge y los registros aprobados.
+6. Mantener la base anterior intacta como respaldo hasta completar las verificaciones. Solo después decidir cuándo retirarla.
+
+No se debe introducir una contraseña de Neon en GitHub, en la APK ni en variables --dart-define. La conexión se configura únicamente como secreto del servicio Render. La migración no se ejecuta hasta disponer del proyecto y de su cadena de conexión privada.
