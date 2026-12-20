@@ -87,10 +87,10 @@ jobs:
           if not p.exists():
               raise SystemExit("Expected Kotlin Gradle build file")
           s = p.read_text()
-          marker = 'getByName("release") {'
+          marker = 'buildTypes {'
           if marker not in s:
-              raise SystemExit("Release build type not found")
-          s = s.replace(marker, marker + '\\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "flow-nexus-jni.pro")', 1)
+              raise SystemExit("Android buildTypes block not found")
+          s = s.replace(marker, marker + '\n        getByName("release") {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "flow-nexus-jni.pro")\n        }', 1)
           p.write_text(s)
           PYRULES
           manifest="android/app/src/main/AndroidManifest.xml"
