@@ -117,6 +117,37 @@ jobs:
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
+      - name: Preserve native llama JNI callbacks in release
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          app = Path("android/app")
+          rules = app / "proguard-rules.pro"
+          rules.write_text("""
+          # JNI resolves Kotlin callbacks by name, including Function1.invoke.
+          -keep class com.write4me.llama_flutter_android.** { *; }
+          -keep class kotlin.jvm.functions.Function1 { *; }
+          -keepclassmembers class * implements kotlin.jvm.functions.Function1 {
+              public java.lang.Object invoke(java.lang.Object);
+          }
+          -keepclasseswithmembernames class * {
+              native <methods>;
+          }
+          """)
+          kts = app / "build.gradle.kts"
+          if not kts.exists():
+              raise SystemExit("Expected Kotlin Gradle build file not found")
+          text = kts.read_text()
+          pattern = r'(buildTypes\s*\{\s*release\s*\{)'
+          replacement = r'\1\n            isMinifyEnabled = false\n            isShrinkResources = false\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+          text, count = re.subn(pattern, replacement, text, count=1)
+          if count != 1:
+              raise SystemExit("Release build type not found; refusing unprotected build")
+          kts.write_text(text)
+          PY
+
       - name: Download and validate bundled neural model
         env:
           GH_TOKEN: ${{ github.token }}
