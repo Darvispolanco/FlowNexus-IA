@@ -3,7 +3,7 @@ from app.research_quality import (
     PageEvidence,
     _score_source,
     compare_evidence,
-    auto_publish_eligible,
+    auto_publish_eligible,\n    relevant_excerpt,
 )
 
 
@@ -77,3 +77,15 @@ def test_two_domains_cannot_auto_publish():
     ]
     metrics = compare_evidence("La fotosíntesis transforma energía lumínica en energía química.", pages)
     assert not auto_publish_eligible(metrics, pages)
+
+
+
+def test_relevant_excerpt_selects_matching_sentences_from_full_page():
+    text = (
+        "A long unrelated introduction about unrelated historical background. "
+        "La fotosíntesis transforma energía lumínica en energía química en las plantas. "
+        "Another unrelated paragraph about a different subject. "
+    ) * 5
+    excerpt = relevant_excerpt("¿Cómo funciona la fotosíntesis y qué energía transforma?", text, 500)
+    assert "fotosíntesis" in excerpt
+    assert len(excerpt) <= 500
