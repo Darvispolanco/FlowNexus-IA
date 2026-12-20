@@ -31,7 +31,7 @@ bibliográficos. Los resultados se entregan al modelo como contexto temporal.
 El servicio central FlowNexus añade el endpoint \`GET /research/search\`. Si se configura
 \`FLOWNEXUS_RESEARCH_API\`, las búsquedas pasan por el backend de FlowNexus; si no, la app
 usa DuckDuckGo directamente. Solo se envía el texto de la consulta actual, nunca el
-historial privado. Cuando la API está configurada, la app envía hasta seis URLs HTTPS al
+historial privado. Cuando la API está configurada, la app envía hasta tres URLs HTTPS al
 endpoint `POST /research/inspect`, que descarga y extrae el texto de las páginas HTML
 públicas. El modelo local recibe ese contenido junto con métricas heurísticas de
 relevancia y señales de calidad para contrastar coincidencias y discrepancias. Las
