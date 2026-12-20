@@ -120,9 +120,11 @@ jobs:
           cat >> android/build.gradle.kts <<'EOF'
 
           subprojects {
-              tasks.configureEach {
-                  if (name.startsWith("lintVitalAnalyze")) {
-                      enabled = false
+              if (project.name == "webview_flutter_android") {
+                  tasks.configureEach {
+                      if (name.startsWith("lintVitalAnalyze")) {
+                          enabled = false
+                      }
                   }
               }
           }
