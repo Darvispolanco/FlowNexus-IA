@@ -87,8 +87,11 @@ def main():
 
     def tokenize(example):
         messages = example["messages"]
+        # apply_chat_template ya inserta los tokens de control del formato.
+        # Evita que el tokenizer añada BOS/EOS duplicados al volver a codificar.
         encoded = tokenizer(
             render(tokenizer, messages, generation_prompt=False),
+            add_special_tokens=False,
             truncation=True,
             max_length=args.max_length,
             padding="max_length",
@@ -99,7 +102,7 @@ def main():
             render(tokenizer, messages[:-1], generation_prompt=True),
             truncation=True,
             max_length=args.max_length,
-            add_special_tokens=True,
+            add_special_tokens=False,
         )["input_ids"]
         labels = list(full_ids)
         prompt_len = min(len(prompt_ids), len(labels))
