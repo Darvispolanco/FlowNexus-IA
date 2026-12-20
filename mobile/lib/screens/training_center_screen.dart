@@ -17,7 +17,35 @@ class TrainingExampleStore {
   Future<List<TrainingExample>> list() async { final f=await _file(); if(!await f.exists())return []; final raw=jsonDecode(await f.readAsString()); if(raw is! List)throw const FormatException('Archivo de entrenamiento no válido.'); return raw.map((e)=>TrainingExample.fromJson(Map<String,dynamic>.from(e as Map))).toList()..sort((a,b)=>b.createdAt.compareTo(a.createdAt));}
   Future<void> save(TrainingExample item) async {final items=await list();final i=items.indexWhere((e)=>e.id==item.id);if(i<0){items.add(item);}else{items[i]=item;}await _write(items);}
   Future<void> delete(String id) async {final items=await list();items.removeWhere((e)=>e.id==id);await _write(items);}
-  Future<void> _write(List<TrainingExample> items) async {final f=await _file();final tmp=File('${f.path}.tmp');await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert(items.map((e)=>e.toJson()).toList()),flush:true);final check=jsonDecode(await tmp.readAsString());if(check is! List||check.length!=items.length)throw const FormatException('No se pudo verificar el guardado.');if(await f.exists())await f.delete();await tmp.rename(f.path);}
+  Future<void> _write(List<TrainingExample> items) async {
+    final f=await _file();
+    final tmp=File('${f.path}.tmp');
+    final backup=File('${f.path}.previous');
+    try {
+      await tmp.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(items.map((e)=>e.toJson()).toList()),
+        flush:true,
+      );
+      final check=jsonDecode(await tmp.readAsString());
+      if(check is! List||check.length!=items.length) {
+        throw const FormatException('No se pudo verificar el guardado.');
+      }
+      if(await backup.exists()) await backup.delete();
+      final hadPrevious=await f.exists();
+      if(hadPrevious) await f.rename(backup.path);
+      try {
+        await tmp.rename(f.path);
+        if(await backup.exists()) await backup.delete();
+      } catch (_) {
+        if(await f.exists()) await f.delete();
+        if(hadPrevious&&await backup.exists()) await backup.rename(f.path);
+        rethrow;
+      }
+    } catch (_) {
+      if(await tmp.exists()) await tmp.delete();
+      rethrow;
+    }
+  }
   Future<String> exportCandidates() async {final items=(await list()).where((e)=>e.scope=='candidate');return items.map((e)=>jsonEncode({'messages':[{'role':'user','content':e.prompt},{'role':'assistant','content':e.answer}],'category':e.category,'source':'user-authored','privacy':'approved-for-corpus-export'})).join('\n');}
 }
 class TrainingCenterScreen extends StatefulWidget {const TrainingCenterScreen({super.key});@override State<TrainingCenterScreen> createState()=>_TrainingCenterScreenState();}
