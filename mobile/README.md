@@ -31,8 +31,11 @@ bibliográficos. Los resultados se entregan al modelo como contexto temporal.
 El servicio central FlowNexus añade el endpoint \`GET /research/search\`. Si se configura
 \`FLOWNEXUS_RESEARCH_API\`, las búsquedas pasan por el backend de FlowNexus; si no, la app
 usa DuckDuckGo directamente. Solo se envía el texto de la consulta actual, nunca el
-historial privado. Los resultados son pistas con título, fragmento y URL: no prueban
-por sí solos que una afirmación sea cierta ni sustituyen la lectura de la fuente.
+historial privado. Cuando la API está configurada, la app envía hasta seis URLs HTTPS al
+endpoint `POST /research/inspect`, que descarga y extrae el texto de las páginas HTML
+públicas. El modelo local recibe ese contenido junto con métricas heurísticas de
+relevancia y señales de calidad para contrastar coincidencias y discrepancias. Las
+puntuaciones no garantizan veracidad y no sustituyen el juicio sobre el contenido.
 
 ## Biblioteca global
 
@@ -48,7 +51,7 @@ El backend ya está desplegado en Render con HTTPS:
 
 - API: https://flownexus-api-hssu.onrender.com
 - Estado: https://flownexus-api-hssu.onrender.com/health
-- Investigación web: `GET /research/search`
+- Investigación web: `GET /research/search` y `POST /research/inspect`
 - Conocimiento global aprobado: `GET /knowledge`
 
 El workflow de Android configura automáticamente estas variables al compilar:
@@ -76,3 +79,10 @@ incluirse en el APK.
 - Un modelo GGUF compatible con la compilación actual.
 - Conexión a Internet para investigación y sincronización.
 - Espacio libre suficiente para el modelo y la memoria de inferencia.
+
+
+La verificación y registro de propuestas está disponible en el backend mediante
+`POST /research/verify`. La publicación automática permanece desactivada por defecto
+hasta incorporar una verificación semántica robusta y controles antiabuso. La
+exportación de conocimientos aprobados para entrenamiento se realiza mediante el
+endpoint administrativo, nunca con historiales privados de usuarios.
