@@ -19,6 +19,22 @@ class LocalBrain {
     return dir;
   }
 
+  /// Sustituye un archivo sin borrar el modelo anterior si falla el renombrado.
+  Future<void> _replaceFileSafely(File temporary, File target) async {
+    final backup = File('${target.path}.previous');
+    if (await backup.exists()) await backup.delete();
+    final hadTarget = await target.exists();
+    if (hadTarget) await target.rename(backup.path);
+    try {
+      await temporary.rename(target.path);
+      if (await backup.exists()) await backup.delete();
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      if (hadTarget && await backup.exists()) await backup.rename(target.path);
+      rethrow;
+    }
+  }
+
   Future<bool> _isGguf(File file) async {
     if (!await file.exists() || await file.length() < 4) return false;
     final handle = await file.open();
@@ -69,8 +85,7 @@ class LocalBrain {
       if (await temporary.length() != data.lengthInBytes || !await _isGguf(temporary)) {
         throw const FormatException('El modelo incluido en el APK está incompleto o no es GGUF.');
       }
-      if (await target.exists()) await target.delete();
-      await temporary.rename(target.path);
+      await _replaceFileSafely(temporary, target);
       await loadModel(target.path);
       return target.path;
     } catch (_) {
@@ -106,8 +121,7 @@ class LocalBrain {
           throw const FormatException('La copia del modelo no superó la verificación.');
         }
         // El modelo anterior solo se sustituye cuando la nueva copia está completa.
-        if (await target.exists()) await target.delete();
-        await temporary.rename(target.path);
+        await _replaceFileSafely(temporary, target);
       } catch (_) {
         if (await temporary.exists()) await temporary.delete();
         rethrow;
