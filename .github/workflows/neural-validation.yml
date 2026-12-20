@@ -23,8 +23,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Validate example dataset
-        run: python neural/scripts/validate_dataset.py neural/data/train.example.jsonl
+      - name: Validate example datasets
+        run: |
+          python neural/scripts/validate_dataset.py neural/data/train.example.jsonl
+          python neural/scripts/validate_dataset.py neural/data/bootstrap.example.jsonl
       - name: Compile training scripts
         run: python -m compileall -q neural/scripts
       - name: Run dataset validator tests
