@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       model_release_tag:
-        description: Etiqueta de GitHub Release que contiene flownexus-neural-q4_k_m.gguf (vacío = APK sin modelo empaquetado)
+        description: Etiqueta opcional de GitHub Release con flownexus-neural-q4_k_m.gguf (vacío = modelo base ligero integrado)
         required: false
         type: string
 
@@ -93,25 +93,43 @@ jobs:
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 
-      - name: Download validated GGUF release asset when requested
-        if: ${{ inputs.model_release_tag != '' }}
+      - name: Download and validate bundled neural model
         env:
           GH_TOKEN: ${{ github.token }}
+          MODEL_RELEASE_TAG: ${{ inputs.model_release_tag }}
         run: |
           mkdir -p mobile/assets/models
-          gh release download "${{ inputs.model_release_tag }}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "flownexus-neural-q4_k_m.gguf" \
-            --dir mobile/assets/models
-          test -s mobile/assets/models/flownexus-neural-q4_k_m.gguf
-          mv mobile/assets/models/flownexus-neural-q4_k_m.gguf mobile/assets/models/flownexus-neural.gguf
+          if [[ -n "$MODEL_RELEASE_TAG" ]]; then
+            gh release download "$MODEL_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "flownexus-neural-q4_k_m.gguf" \
+              --dir mobile/assets/models
+            mv mobile/assets/models/flownexus-neural-q4_k_m.gguf mobile/assets/models/flownexus-neural.gguf
+          else
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF/resolve/9e6855bc4be717fca1ef21360a1db4b29d5c559a/SmolLM2-135M-Instruct-Q4_K_M.gguf" \
+              --output mobile/assets/models/flownexus-neural.gguf
+            echo "ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747  mobile/assets/models/flownexus-neural.gguf" | sha256sum --check
+            test "$(stat -c%s mobile/assets/models/flownexus-neural.gguf)" = "105454144"
+          fi
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("mobile/pubspec.yaml")
-          text = path.read_text()
-          if "assets/models/flownexus-neural.gguf" not in text:
-              text = text.replace("flutter:" + chr(10) + "  uses-material-design: true", "flutter:" + chr(10) + "  uses-material-design: true" + chr(10) + "  assets:" + chr(10) + "    - assets/models/flownexus-neural.gguf")
-          path.write_text(text)
+          model = Path("mobile/assets/models/flownexus-neural.gguf")
+          if not model.is_file() or model.stat().st_size < 1024 * 1024:
+              raise SystemExit("El modelo GGUF no existe o está incompleto.")
+          with model.open("rb") as handle:
+              if handle.read(4) != b"GGUF":
+                  raise SystemExit("El archivo descargado no tiene cabecera GGUF válida.")
+          pubspec = Path("mobile/pubspec.yaml")
+          text = pubspec.read_text()
+          asset = "    - assets/models/flownexus-neural.gguf"
+          if asset not in text:
+              marker = "  uses-material-design: true"
+              if marker not in text:
+                  raise SystemExit("No se encontró la sección flutter de pubspec.yaml.")
+              text = text.replace(marker, marker + "\n  assets:\n" + asset, 1)
+              pubspec.write_text(text)
+          print(f"Modelo GGUF validado: {model.stat().st_size} bytes")
           PY
 
       - name: Resolve dependencies
