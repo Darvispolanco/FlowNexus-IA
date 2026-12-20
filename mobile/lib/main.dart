@@ -10,6 +10,7 @@ import 'services/wikipedia_research.dart';
 import 'services/web_search.dart';
 import 'services/crossref_research.dart';
 import 'services/global_knowledge.dart';
+import 'services/research_page_service.dart';
 import 'screens/training_center_screen.dart';
 
 void main() {
@@ -45,6 +46,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _store = ConversationStore();
   final _brain = LocalBrain();
   final _globalKnowledge = GlobalKnowledgeService();
+  final _pageResearch = ResearchPageService();
   final List<Map<String,String>> _messages = [];
   List<StoredConversation> _conversations = [];
   String _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
@@ -64,6 +66,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _scroll.dispose();
     _brain.dispose();
     _globalKnowledge.close();
+    _pageResearch.close();
     super.dispose();
   }
 
@@ -184,6 +187,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
 
       final researchParts = <String>[];
+      final researchUrls = <String>[];
       if (researchRequested) {
         if (_globalKnowledge.isConfigured) {
           try {
@@ -233,6 +237,16 @@ class _ChatScreenState extends State<ChatScreen> {
             }
           } catch (_) {
             researchParts.add('La consulta bibliográfica a Crossref no estuvo disponible.');
+          }
+        }
+        if (researchUrls.length >= 2) {
+          try {
+            final inspected = await _pageResearch.inspect(text, researchUrls);
+            if (inspected != null && inspected.sources.isNotEmpty) {
+              researchParts.add(inspected.promptContext);
+            }
+          } catch (_) {
+            researchParts.add('No se pudo leer el contenido completo de las páginas; solo se dispone de los fragmentos de búsqueda.');
           }
         }
         if (researchParts.isEmpty) {
