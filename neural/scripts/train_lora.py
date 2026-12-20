@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entrenamiento SFT + LoRA con pérdida solo sobre respuestas del asistente."""
+"""Entrenamiento SFT + LoRA progresivo con pérdida solo sobre respuestas del asistente."""
 import argparse
 import json
 from pathlib import Path
@@ -45,16 +45,21 @@ def main():
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--max-length", type=int, default=2048)
-    parser.add_argument("--min-examples", type=int, default=500)
+    parser.add_argument(
+        "--min-examples", type=int, default=1,
+        help="Mínimo técnico configurable; 1 permite iniciar el corpus progresivamente.",
+    )
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
         raise SystemExit("El entrenamiento requiere GPU CUDA; no se iniciará en CPU.")
+    if args.min_examples < 1:
+        raise SystemExit("--min-examples debe ser al menos 1.")
     examples = read_examples(Path(args.dataset))
     if len(examples) < args.min_examples:
         raise SystemExit(
-            f"Corpus insuficiente: {len(examples)} ejemplos. "
-            f"Se requieren al menos {args.min_examples}; amplía y revisa el corpus."
+            f"Corpus insuficiente: {len(examples)} ejemplos; "
+            f"el mínimo configurado es {args.min_examples}."
         )
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=False)
@@ -97,7 +102,6 @@ def main():
             add_special_tokens=True,
         )["input_ids"]
         labels = list(full_ids)
-        # No entrenar al modelo para repetir preguntas ni aprender el padding.
         prompt_len = min(len(prompt_ids), len(labels))
         labels[:prompt_len] = [-100] * prompt_len
         labels = [
@@ -115,7 +119,26 @@ def main():
     dataset = Dataset.from_list(examples).map(
         tokenize, remove_columns=["messages"]
     )
-    split = dataset.train_test_split(test_size=0.05, seed=42)
+    eval_dataset = None
+    train_dataset = dataset
+    if len(dataset) >= 2:
+        eval_count = max(1, round(len(dataset) * 0.1))
+        eval_count = min(eval_count, len(dataset) - 1)
+        split = dataset.train_test_split(test_size=eval_count, seed=42)
+        train_dataset = split["train"]
+        eval_dataset = split["test"]
+        print(
+            f"Entrenamiento progresivo: {len(train_dataset)} ejemplos de train, "
+            f"{len(eval_dataset)} de evaluación."
+        )
+    else:
+        print(
+            "Entrenamiento inicial con 1 ejemplo. No se separa evaluación porque "
+            "eso dejaría vacío el entrenamiento; el resultado será altamente limitado "
+            "y deberá reentrenarse al crecer el corpus."
+        )
+
+    has_eval = eval_dataset is not None
     training_args = TrainingArguments(
         output_dir=args.output,
         num_train_epochs=args.epochs,
@@ -123,9 +146,9 @@ def main():
         per_device_eval_batch_size=1,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.learning_rate,
-        logging_steps=10,
+        logging_steps=1 if len(train_dataset) < 10 else 10,
         save_strategy="epoch",
-        eval_strategy="epoch",
+        eval_strategy="epoch" if has_eval else "no",
         report_to="none",
         remove_unused_columns=True,
         gradient_checkpointing=True,
@@ -133,15 +156,15 @@ def main():
         bf16=torch.cuda.is_bf16_supported(),
         optim="adamw_torch",
         seed=42,
-        load_best_model_at_end=True,
-        metric_for_best_model="eval_loss",
-        greater_is_better=False,
+        load_best_model_at_end=has_eval,
+        metric_for_best_model="eval_loss" if has_eval else None,
+        greater_is_better=False if has_eval else None,
     )
     trainer = Trainer(
         model=model,
         args=training_args,
-        train_dataset=split["train"],
-        eval_dataset=split["test"],
+        train_dataset=train_dataset,
+        eval_dataset=eval_dataset,
     )
     trainer.train()
     output = Path(args.output) / "adapter-final"
