@@ -122,3 +122,84 @@ def test_invalid_source_url_is_rejected(client):
     data["source_urls"] = ["javascript:alert(1)"]
     response = client.post("/knowledge/candidates", json=data, headers=headers())
     assert response.status_code == 422
+
+
+def test_full_page_inspection_returns_extracted_evidence(client, monkeypatch):
+    from app import research_quality
+
+    async def fake_fetch(url):
+        from app.research_quality import PageEvidence
+        domain = url.split("/")[2]
+        return PageEvidence(
+            url=url, final_url=url, domain=domain, title="Article",
+            text="La fotosíntesis transforma energía lumínica en energía química. " * 20,
+            author="Researcher", published="2026-01-01", score=0.9,
+            score_reasons=["test"],
+        )
+
+    monkeypatch.setattr(research_quality, "fetch_page", fake_fetch)
+    response = client.post("/research/inspect", json={
+        "query": "La fotosíntesis transforma energía lumínica en energía química.",
+        "source_urls": ["https://one.example/article", "https://two.example/article"],
+    })
+    assert response.status_code == 200
+    assert response.json()["metrics"]["independent_domains"] == 2
+    assert "fotosíntesis" in response.json()["sources"][0]["content"]
+
+
+def test_research_candidate_stays_pending_until_auto_publish_enabled(client, monkeypatch):
+    from app import research_quality
+    from app.research_quality import PageEvidence
+
+    async def fake_fetch(url):
+        domain = url.split("/")[2]
+        return PageEvidence(
+            url=url, final_url=url, domain=domain, title="Article",
+            text="La fotosíntesis transforma energía lumínica en energía química. " * 20,
+            author="Researcher", published="2026-01-01", score=0.9,
+            score_reasons=["test"],
+        )
+
+    monkeypatch.setattr(research_quality, "fetch_page", fake_fetch)
+    monkeypatch.setenv("FLOWNEXUS_AUTO_PUBLISH", "false")
+    response = client.post("/research/verify", json={
+        "claim": "La fotosíntesis transforma energía lumínica en energía química.",
+        "summary": "La fotosíntesis transforma energía lumínica en energía química en plantas y algas.",
+        "source_urls": [
+            "https://one.example/article",
+            "https://two.example/article",
+            "https://three.example/article",
+        ],
+    })
+    assert response.status_code == 200
+    assert response.json()["automatic_publish_eligible"] is True
+    assert response.json()["status"] == "pending"
+
+
+def test_research_candidate_can_be_auto_published_when_gate_is_enabled(client, monkeypatch):
+    from app import research_quality
+    from app.research_quality import PageEvidence
+
+    async def fake_fetch(url):
+        domain = url.split("/")[2]
+        return PageEvidence(
+            url=url, final_url=url, domain=domain, title="Article",
+            text="La fotosíntesis transforma energía lumínica en energía química. " * 20,
+            author="Researcher", published="2026-01-01", score=0.9,
+            score_reasons=["test"],
+        )
+
+    monkeypatch.setattr(research_quality, "fetch_page", fake_fetch)
+    monkeypatch.setenv("FLOWNEXUS_AUTO_PUBLISH", "true")
+    response = client.post("/research/verify", json={
+        "claim": "La fotosíntesis transforma energía lumínica en energía química.",
+        "summary": "La fotosíntesis transforma energía lumínica en energía química en plantas y algas.",
+        "source_urls": [
+            "https://one.example/article",
+            "https://two.example/article",
+            "https://three.example/article",
+        ],
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "approved"
+    assert len(client.get("/knowledge", params={"q": "fotosíntesis"}).json()) == 1
