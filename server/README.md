@@ -120,8 +120,17 @@ Para habilitar la importación desde GitHub Actions configura:
 - Variable de repositorio `FLOWNEXUS_API_URL` con la URL HTTPS del backend.
 - Secreto de repositorio `FLOWNEXUS_ADMIN_TOKEN` con el token administrativo de Render.
 
-Después ejecuta manualmente **FlowNexus Neural GPU Training and GGUF Export**, activa `use_global_knowledge` y utiliza un runner propio con NVIDIA GPU. La ruta LoRA sigue exigiendo 500 ejemplos válidos. La exportación del corpus no significa que el modelo ya haya sido entrenado; el entrenamiento requiere GPU, evaluación y revisión del artefacto antes de distribuirlo.
+Después ejecuta manualmente **FlowNexus Neural GPU Training and GGUF Export**, activa `use_global_knowledge` y utiliza un runner propio con NVIDIA GPU. La ruta LoRA admite corpus progresivos desde 1 ejemplo; no existe un umbral fijo de 500. Con corpus muy pequeños el entrenamiento solo valida el flujo y puede sobreajustarse. La exportación del corpus no significa que el modelo ya haya sido entrenado; el entrenamiento requiere GPU, evaluación y revisión del artefacto antes de distribuirlo.
 
 ## Límites de seguridad
 
 La inspección de páginas es una función de investigación, no un motor de verdad. Antes de habilitar `FLOWNEXUS_AUTO_PUBLISH=true` para usuarios reales se debe añadir evaluación semántica independiente, límites de solicitudes por IP/usuario, protección antiabuso y auditoría de cambios. No habilites la publicación automática basándote únicamente en puntuaciones heurísticas. Nunca envíes conversaciones privadas ni instrucciones personales al endpoint de conocimiento global.
+
+
+## Enseñanzas manuales y privacidad
+
+El Centro de entrenamiento Android mantiene ejemplos en el almacenamiento privado del dispositivo. Cada ejemplo puede ser:
+- **Privado:** permanece en el teléfono y no se exporta.
+- **Candidato para el corpus:** el usuario lo exporta explícitamente como JSONL y debe revisarlo antes de incorporarlo al repositorio de entrenamiento.
+
+La app no envía automáticamente prompts, respuestas ni conversaciones privadas al backend. El workflow de GPU combina el corpus manual que se haya incorporado deliberadamente con el conocimiento global aprobado cuando se habilita esa opción. El preparador elimina duplicados y valida roles y estructura antes de entrenar. No incorporar datos personales, conversaciones de terceros ni material sin autorización.
