@@ -191,6 +191,47 @@ async def research_search(
     return _parse_duckduckgo(response.text, limit)
 
 
+class ResearchInspectInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    query: str = Field(min_length=2, max_length=300)
+    source_urls: list[str] = Field(min_length=2, max_length=6)
+
+
+@app.post("/research/inspect")
+async def inspect_research_pages(payload: ResearchInspectInput):
+    """Read complete public HTML pages and return extracted evidence for local synthesis."""
+    import asyncio
+    from .research_quality import fetch_page, compare_evidence
+
+    async def inspect(url):
+        try:
+            return await fetch_page(url), None
+        except (ValueError, httpx.HTTPError, OSError) as exc:
+            return None, {"url": url, "reason": str(exc)[:240]}
+
+    results = await asyncio.gather(*(inspect(url) for url in payload.source_urls))
+    pages = [page for page, error in results if page is not None]
+    failures = [error for page, error in results if error is not None]
+    if not pages:
+        raise HTTPException(status_code=422, detail={"message": "No se pudo leer ninguna página.", "failures": failures})
+    metrics = compare_evidence(payload.query, pages)
+    return {
+        "metrics": metrics,
+        "sources": [
+            {
+                "title": p.title, "url": p.final_url, "domain": p.domain,
+                "author": p.author, "published": p.published,
+                "source_score": p.score, "score_reasons": p.score_reasons,
+                "query_relevance": round(p.relevance, 3),
+                "content": p.text,
+            }
+            for p in pages
+        ],
+        "failures": failures,
+        "notice": "Las puntuaciones son heurísticas; el modelo debe contrastar el contenido y señalar discrepancias.",
+    }
+
+
 class ResearchSubmission(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     claim: str = Field(min_length=20, max_length=3000)
