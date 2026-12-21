@@ -224,7 +224,7 @@ class LocalBrain {
       content: m['text']!,
     )).toList();
     final maxTokensPerStage = (_contextSize ~/ 2).clamp(384, 768);
-    var continuationCount = 0;
+    String? previousStage;
 
     while (true) {
       final stage = StringBuffer();
@@ -244,7 +244,8 @@ class LocalBrain {
       final reachedStageBudget = generated.length >= maxTokensPerStage * 3;
       if (!reachedStageBudget || generated.trim().isEmpty) break;
 
-      continuationCount++;
+      if (previousStage == generated) break;
+      previousStage = generated;
       final tail = generated.length > 1800
           ? generated.substring(generated.length - 1800)
           : generated;
@@ -254,14 +255,12 @@ class LocalBrain {
           content: 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa todos los puntos pendientes. Pregunta original: $originalQuestion',
         ),
         ChatMessage(role: 'assistant', content: tail),
-        const ChatMessage(
+        ChatMessage(
           role: 'user',
           content: 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
         ),
       ];
 
-      // Protección contra un motor que repita literalmente la misma etapa.
-      if (continuationCount > 0 && generated.trim() == tail.trim()) break;
     }
   }
 
