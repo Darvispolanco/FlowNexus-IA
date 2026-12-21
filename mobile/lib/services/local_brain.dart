@@ -305,7 +305,7 @@ class LocalBrain {
       },
       {
         'role': 'user',
-        'text': 'CONSULTA ORIGINAL:\n$question\n\nNOTAS INTEGRADAS DEL DOCUMENTO COMPLETO:\n${level.join('\n\n')}',
+        'text': 'Atiende la solicitud principal identificable en el documento completo. Integra todas las partes analizadas, conserva los matices y distingue los datos confirmados de las inferencias.\n\nNOTAS INTEGRADAS DEL DOCUMENTO COMPLETO:\n${level.join('\\n\\n')}',
       },
     ];
     yield* _answerStandard(finalPrompt);
