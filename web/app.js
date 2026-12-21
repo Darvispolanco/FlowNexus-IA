@@ -102,9 +102,9 @@ function appendStreamedToken(current,token){
   const text=current.textContent;
   const floor=Math.max(0,text.length-260);
   let split=-1;
-  for(const marker of ['\\n','. ','? ','! ','; ']){
+  for(const marker of ['\n','. ','? ','! ','; ']){
     const found=text.lastIndexOf(marker);
-    if(found>floor) split=Math.max(split,found+(marker==='\\n'?1:1));
+    if(found>floor) split=Math.max(split,found+1);
   }
   if(split<1) return current;
   const remainder=text.slice(split).trimStart();
