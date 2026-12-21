@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -23,6 +24,17 @@ app = FastAPI(
     description="Shared reviewed knowledge and web research. Private conversations are never stored here.",
     docs_url="/docs" if os.getenv("FLOWNEXUS_ENV", "development") != "production" else None,
     redoc_url=None,
+)
+
+
+# Public, read-only research access for the hosted web interface.
+# Administrative endpoints still require their server-side bearer token.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://darvispolanco.github.io"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+    allow_credentials=False,
 )
 
 
