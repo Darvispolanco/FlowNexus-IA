@@ -208,16 +208,16 @@ class LocalBrain {
     final result = <Map<String, String>>[];
     var used = 0;
 
-    for (final item in system) {
-      final text = item['text']!.trim();
-      if (text.isEmpty) continue;
-      final remaining = (promptBudget * 0.45).floor() - used - latest['text']!.length;
-      if (remaining <= 0) break;
-      final value = text.length <= remaining
-          ? text
-          : text.substring(0, remaining);
+    final systemText = system.map((item) => item['text']!.trim())
+        .where((value) => value.isNotEmpty)
+        .join('\n\n');
+    final systemBudget = (promptBudget * 0.45).floor();
+    if (systemText.isNotEmpty && systemBudget > 0) {
+      final value = systemText.length <= systemBudget
+          ? systemText
+          : systemText.substring(systemText.length - systemBudget);
       result.add({'role': 'system', 'text': value});
-      used += value.length;
+      used = value.length;
     }
 
     // La consulta actual nunca se recorta. Si por sí sola excede la ventana
