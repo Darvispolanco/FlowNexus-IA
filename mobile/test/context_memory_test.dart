@@ -39,6 +39,22 @@ void main() {
       expect(history, original);
     });
 
+    test('extrae una oración relevante de una respuesta histórica extensa', () {
+      final longAnswer = 'NaNFlutter presentó un error JNI al cargar el modelo GGUF. NaN';
+      final history = <Map<String, String>>[
+        {'role': 'assistant', 'text': longAnswer},
+        {'role': 'user', 'text': '¿Qué recuerdas del error JNI de Flutter?'},
+      ];
+      final result = ContextMemory().selectRelevant(
+        history: history,
+        query: 'error JNI Flutter modelo GGUF',
+        maxCharacters: 100,
+      );
+      expect(result.first['text'], contains('error JNI'));
+      expect(history.first['text'], longAnswer);
+      expect(result.first['text']!.length, lessThanOrEqualTo(100));
+    });
+
     test('no comparte contexto que no esté en el historial entregado', () {
       final history = <Map<String, String>>[
         {'role': 'user', 'text': 'Este proyecto usa Flutter.'},
