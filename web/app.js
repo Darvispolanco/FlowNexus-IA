@@ -152,6 +152,7 @@ composer.addEventListener('submit',async event=>{
   document.querySelector('#welcome')?.remove();
   addBubble('user',text);
   let output=addBubble('assistant','', 'pending');
+  let fullAnswer='';
   busy=true;send.disabled=true;
   try{
     const quick=conversationalReply(text);
@@ -161,10 +162,11 @@ composer.addEventListener('submit',async event=>{
       output.textContent=await researchAnswer(text);
     }else {
       await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
+        fullAnswer+=token;
         output=appendStreamedToken(output,token);
       }});
-      // Aprendizaje conversacional automático: solo pregunta/respuesta actual y fuentes públicas.
-      void learnFromConversation(text,output.textContent).catch(()=>{});
+      // Solo se propone conocimiento general; nunca se transmite el historial privado.
+      void learnFromConversation(text,fullAnswer).catch(()=>{});
     }
     output.classList.remove('pending');
   }catch(error){
