@@ -12,6 +12,33 @@ class LocalBrain {
   int _contextSize = 1024;
   bool get isLoaded => _loaded;
   String? get modelPath => _modelPath;
+  int get contextCharacterBudget => (_contextSize * 0.32).floor().clamp(256, 1200).toInt();
+  int get inputChunkCharacters => (_contextSize * 0.38).floor().clamp(400, 1400).toInt();
+
+  List<String> _splitLongText(String input, int maxCharacters) {
+    final text = input.trim();
+    if (text.isEmpty) return const [];
+    if (text.length <= maxCharacters) return [text];
+    const overlap = 96;
+    final chunks = <String>[];
+    var start = 0;
+    while (start < text.length) {
+      var end = (start + maxCharacters).clamp(0, text.length);
+      if (end < text.length) {
+        final window = text.substring(start, end);
+        final paragraph = window.lastIndexOf('\\n\\n');
+        final sentence = window.lastIndexOf(RegExp(r'[.!?;]\\s'));
+        final whitespace = window.lastIndexOf(RegExp(r'\\s'));
+        final boundary = [paragraph, sentence, whitespace].reduce((a, b) => a > b ? a : b);
+        if (boundary > maxCharacters ~/ 2) end = start + boundary + 1;
+      }
+      final part = text.substring(start, end).trim();
+      if (part.isNotEmpty) chunks.add(part);
+      if (end >= text.length) break;
+      start = (end - overlap).clamp(start + 1, text.length);
+    }
+    return chunks;
+  }
 
   Future<Directory> _modelDir() async {
     final root = await getApplicationSupportDirectory();
@@ -209,9 +236,83 @@ class LocalBrain {
     return result;
   }
 
-  /// Genera en etapas. Si una etapa consume su presupuesto completo, el modelo
-  /// recibe el final de su propia respuesta y continúa sin pedir otra pregunta.
+  /// Procesa entradas que exceden la ventana mediante resumen por fragmentos
+  /// y síntesis jerárquica. El texto original nunca se altera ni se descarta.
   Stream<String> answer(List<Map<String, String>> history) async* {
+    final userIndex = history.lastIndexWhere((item) => item['role'] == 'user');
+    if (userIndex < 0) throw ArgumentError('No hay una consulta de usuario.');
+    final question = history[userIndex]['text'] ?? '';
+    if (question.length <= inputChunkCharacters) {
+      yield* _answerStandard(history);
+      return;
+    }
+
+    final chunks = _splitLongText(question, inputChunkCharacters);
+    final base = history
+        .where((item) => item['role'] != 'user' || item['text'] != question)
+        .where((item) => (item['text'] ?? '').trim().isNotEmpty)
+        .toList();
+    final notes = <String>[];
+
+    for (var i = 0; i < chunks.length; i++) {
+      final prompt = [
+        ...base,
+        {
+          'role': 'system',
+          'text': 'Analiza únicamente esta parte de una consulta o documento extenso. Extrae hechos, argumentos, nombres, fechas, cifras, requisitos, preguntas y relaciones importantes. Conserva matices y contradicciones. No inventes información. Devuelve notas estructuradas y concisas; todavía no redactes la respuesta final.',
+        },
+        {
+          'role': 'user',
+          'text': 'PARTE ${i + 1} DE ${chunks.length}:\n${chunks[i]}',
+        },
+      ];
+      final note = StringBuffer();
+      await for (final token in _answerStandard(prompt)) {
+        note.write(token);
+      }
+      if (note.toString().trim().isNotEmpty) {
+        notes.add('Parte ${i + 1}: ${note.toString().trim()}');
+      }
+    }
+
+    var level = notes;
+    while (level.join('\n\n').length > inputChunkCharacters && level.length > 1) {
+      final reduced = <String>[];
+      for (var i = 0; i < level.length; i += 3) {
+        final group = level.skip(i).take(3).join('\n\n');
+        final prompt = [
+          {
+            'role': 'system',
+            'text': 'Integra estas notas de partes de un mismo documento. Conserva todos los hechos, nombres, cifras, condiciones, desacuerdos y detalles necesarios; elimina solo redundancias. No añadas datos.',
+          },
+          {'role': 'user', 'text': group},
+        ];
+        final summary = StringBuffer();
+        await for (final token in _answerStandard(prompt)) {
+          summary.write(token);
+        }
+        if (summary.toString().trim().isNotEmpty) reduced.add(summary.toString().trim());
+      }
+      if (reduced.length >= level.length) break;
+      level = reduced;
+    }
+
+    final finalPrompt = [
+      ...base,
+      {
+        'role': 'system',
+        'text': 'Responde la consulta original utilizando las notas de análisis de todas sus partes. Integra la información, conserva los matices y no afirmes datos ausentes. Si el material contiene contradicciones, señálalas. Redacta una respuesta completa y coherente.',
+      },
+      {
+        'role': 'user',
+        'text': 'CONSULTA ORIGINAL:\n$question\n\nNOTAS INTEGRADAS DEL DOCUMENTO COMPLETO:\n${level.join('\n\n')}',
+      },
+    ];
+    yield* _answerStandard(finalPrompt);
+  }
+
+  /// Generación local estándar dentro de la ventana física del modelo.
+  Stream<String> _answerStandard(List<Map<String, String>> history) async* {
     if (!_loaded) throw StateError('Carga primero un modelo GGUF local.');
     final fitted = _fitPrompt(history);
     if (fitted.isEmpty || !fitted.any((m) => m['role'] == 'user')) {
@@ -267,36 +368,6 @@ class LocalBrain {
         role: item['role']!,
         content: item['text']!,
       )).toList();
-
-    }
-  }
-
-  Future<void> dispose() async {
-    if (_loaded) await _controller.dispose();
-    _loaded = false;
-    _modelPath = null;
-  }
-}
-).hasMatch(trimmed);
-      final reachedStageBudget = generated.length >= maxTokensPerStage * 3;
-      if (!reachedStageBudget || endedCleanly || generated.trim().isEmpty) break;
-
-      if (previousStage == generated) break;
-      previousStage = generated;
-      final tail = generated.length > 1800
-          ? generated.substring(generated.length - 1800)
-          : generated;
-      messages = [
-        ChatMessage(
-          role: 'system',
-          content: 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa todos los puntos pendientes. Pregunta original: $originalQuestion',
-        ),
-        ChatMessage(role: 'assistant', content: tail),
-        ChatMessage(
-          role: 'user',
-          content: 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
-        ),
-      ];
 
     }
   }
