@@ -8,6 +8,8 @@ const pending=new Map();
 let sequence=0;
 let busy=false;
 let capabilities=null;
+const researchApi='https://flownexus-api-hssu.onrender.com';
+let webOnly=false;
 
 function nativeRequest(type,payload={},onToken=null) {
   if(!window.FlowNexusNative?.postMessage) return Promise.reject(new Error('El motor local solo está disponible dentro de la aplicación Android.'));
@@ -31,8 +33,8 @@ window.FlowNexusUI={
       const available=event.localInference===true;
       connection.textContent=available?'Cerebro neuronal local activo':'Preparando cerebro local';
       runtime.textContent=available?'En línea':'Preparando';
-      send.disabled=!available||busy;
-      prompt.placeholder=available?'Escribe a FlowNexus…':'Esperando que el modelo neuronal termine de cargar…';
+      send.disabled=busy;
+      prompt.placeholder='Escribe a FlowNexus…';
       if(event.runtimeReady===true&&Array.isArray(event.messages)&&conversation.dataset.hydrated!=='yes'){
         conversation.dataset.hydrated='yes';
         if(event.messages.length) document.querySelector('#welcome')?.remove();
@@ -54,7 +56,7 @@ window.FlowNexusUI={
       item.resolve(event.snapshot||event);
       pending.delete(String(event.id));
       busy=false;
-      send.disabled=!capabilities?.localInference;
+      send.disabled=busy;
       return;
     }
     if(event.type==='error'&&item){
@@ -76,9 +78,11 @@ function addBubble(role,text,extra=''){
 }
 async function initialize(){
   if(!window.FlowNexusNative?.postMessage){
-    connection.textContent='Esperando conexión con la aplicación';
-    runtime.textContent='Sin conectar';
-    prompt.placeholder='Abre FlowNexus desde la aplicación Android para conversar…';
+    webOnly=true;
+    connection.textContent='Investigación web disponible';
+    runtime.textContent='Modo web';
+    send.disabled=false;
+    prompt.placeholder='Escribe a FlowNexus…';
     return;
   }
   try{await nativeRequest('capabilities');}
@@ -92,10 +96,6 @@ composer.addEventListener('submit',async event=>{
   event.preventDefault();
   const text=prompt.value.trim();
   if(!text||busy)return;
-  if(!capabilities?.localInference){
-    addBubble('assistant','El cerebro local todavía se está preparando. Espera a que aparezca “En línea” para enviar tu mensaje.','error');
-    return;
-  }
   prompt.value='';
   prompt.style.height='auto';
   document.querySelector('#welcome')?.remove();
@@ -103,16 +103,19 @@ composer.addEventListener('submit',async event=>{
   const output=addBubble('assistant','', 'pending');
   busy=true;send.disabled=true;
   try{
-    await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
+    if(webOnly||!capabilities?.localInference){
+      output.textContent=await researchAnswer(text);
+    }else await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
       output.textContent+=token;
       conversation.scrollTop=conversation.scrollHeight;
     }});
     output.classList.remove('pending');
   }catch(error){
     output.classList.remove('pending');output.classList.add('error');
-    output.textContent=error.message||'No se pudo completar la respuesta local.';
+    try{output.textContent=await researchAnswer(text);output.classList.remove('error');}
+    catch{output.textContent='No se pudo completar la investigación. Comprueba la conexión e inténtalo de nuevo.';}
   }finally{
-    busy=false;send.disabled=!capabilities?.localInference;prompt.focus();
+    busy=false;send.disabled=false;prompt.focus();
   }
 });
 prompt.addEventListener('input',()=>{
@@ -123,3 +126,27 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));
 }
 initialize();
+
+// Public research fallback. Only the current question is sent, never chat history.
+async function researchAnswer(question){
+  const q=question.trim().slice(0,300);
+  if(q.length<2) return 'Escribe una pregunta más específica para investigar.';
+  const response=await fetch(researchApi+'/research/search?'+new URLSearchParams({q,limit:'5'}),{signal:AbortSignal.timeout(45000)});
+  if(!response.ok) throw new Error('Búsqueda no disponible');
+  const results=await response.json();
+  if(!Array.isArray(results)||!results.length) return 'No encontré fuentes para esta consulta. Prueba con una pregunta más específica.';
+  let sources=[];
+  const urls=results.map(r=>r.url).filter(u=>typeof u==='string'&&u.startsWith('https://')).slice(0,5);
+  if(urls.length>=2){
+    try{
+      const inspected=await fetch(researchApi+'/research/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,source_urls:urls}),signal:AbortSignal.timeout(60000)});
+      if(inspected.ok){const data=await inspected.json();sources=Array.isArray(data.sources)?data.sources:[];}
+    }catch{}
+  }
+  const evidence=sources.length?sources:results;
+  const lines=evidence.slice(0,5).map((r,i)=>{
+    const excerpt=String(r.content||r.snippet||'').replace(/\\s+/g,' ').trim().slice(0,650);
+    return (i+1)+'. '+String(r.title||'Fuente')+'\\n'+excerpt+'\\n'+String(r.url||'');
+  });
+  return 'Resultados de investigación web (evidencia recuperada, no una respuesta sintetizada por el modelo):\\n\\n'+lines.join('\\n\\n')+'\\n\\nContrasta las fuentes antes de dar por confirmada la información.';
+}
