@@ -267,7 +267,7 @@ class LocalBrain {
         },
       ];
       final note = StringBuffer();
-      await for (final token in _answerStandard(prompt)) {
+      await for (final token in _answerStandard(prompt, tokenLimit: 80)) {
         note.write(token);
       }
       if (note.toString().trim().isNotEmpty) {
@@ -276,25 +276,30 @@ class LocalBrain {
     }
 
     var level = notes;
-    while (level.join('\n\n').length > inputChunkCharacters && level.length > 1) {
+    var reductionPass = 0;
+    while (level.join('\n\n').length > inputChunkCharacters &&
+        level.length > 1 && reductionPass < 8) {
       final reduced = <String>[];
-      for (var i = 0; i < level.length; i += 3) {
-        final group = level.skip(i).take(3).join('\n\n');
+      for (var i = 0; i < level.length; i += 2) {
+        final group = level.skip(i).take(2).join('\n\n');
         final prompt = [
           {
             'role': 'system',
-            'text': 'Integra estas notas de partes de un mismo documento. Conserva todos los hechos, nombres, cifras, condiciones, desacuerdos y detalles necesarios; elimina solo redundancias. No añadas datos.',
+            'text': 'Resume estas notas de dos fragmentos del mismo documento en una síntesis compacta. Conserva nombres, cifras, fechas, requisitos, contradicciones y conclusiones importantes. No inventes datos ni elimines condiciones relevantes.',
           },
           {'role': 'user', 'text': group},
         ];
         final summary = StringBuffer();
-        await for (final token in _answerStandard(prompt)) {
+        await for (final token in _answerStandard(prompt, tokenLimit: 80)) {
           summary.write(token);
         }
-        if (summary.toString().trim().isNotEmpty) reduced.add(summary.toString().trim());
+        if (summary.toString().trim().isNotEmpty) {
+          reduced.add(summary.toString().trim());
+        }
       }
-      if (reduced.length >= level.length) break;
+      if (reduced.isEmpty || reduced.length >= level.length) break;
       level = reduced;
+      reductionPass++;
     }
 
     final finalPrompt = [
@@ -312,7 +317,7 @@ class LocalBrain {
   }
 
   /// Generación local estándar dentro de la ventana física del modelo.
-  Stream<String> _answerStandard(List<Map<String, String>> history) async* {
+  Stream<String> _answerStandard(List<Map<String, String>> history, {int? tokenLimit}) async* {
     if (!_loaded) throw StateError('Carga primero un modelo GGUF local.');
     final fitted = _fitPrompt(history);
     if (fitted.isEmpty || !fitted.any((m) => m['role'] == 'user')) {
@@ -324,7 +329,7 @@ class LocalBrain {
       role: m['role']!,
       content: m['text']!,
     )).toList();
-    final maxTokensPerStage = (_contextSize ~/ 2).clamp(384, 768).toInt();
+    final maxTokensPerStage = (tokenLimit ?? (_contextSize ~/ 2)).clamp(64, 768).toInt();
     String? previousStage;
 
     while (true) {
