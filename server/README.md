@@ -127,6 +127,14 @@ Después ejecuta manualmente **FlowNexus Neural GPU Training and GGUF Export**, 
 La inspección de páginas es una función de investigación, no un motor de verdad. Antes de habilitar `FLOWNEXUS_AUTO_PUBLISH=true` para usuarios reales se debe añadir evaluación semántica independiente, límites de solicitudes por IP/usuario, protección antiabuso y auditoría de cambios. No habilites la publicación automática basándote únicamente en puntuaciones heurísticas. Nunca envíes conversaciones privadas ni instrucciones personales al endpoint de conocimiento global.
 
 
+
+
+## Aprendizaje automático desde conversaciones
+
+La interfaz web envía automáticamente una propuesta después de una respuesta generada por el cerebro local, sin enviar el historial ni datos de consultas personales/sensibles. La propuesta incluye solo la pregunta actual, la respuesta sintetizada y URLs públicas. La interfaz exige tres dominios independientes antes de remitirla; el servidor vuelve a descargar y evaluar las fuentes mediante `/research/verify`.
+
+El endpoint crea una propuesta `pending` por defecto. Solo la publica como `approved` si `FLOWNEXUS_AUTO_PUBLISH=true` y supera el filtro heurístico existente (tres dominios con puntuación suficiente, coincidencia y soporte). No habilites esa variable en producción solo por el número de dominios: el filtro no demuestra independencia editorial ni validez semántica. Mientras no exista un evaluador semántico independiente y controles antiabuso/rate-limit, conserva el estado pendiente. El conocimiento aprobado alimenta RAG inmediatamente; los pesos GGUF solo cambian mediante un trabajo de entrenamiento por lotes y evaluación.
+
 ## Enseñanzas manuales y privacidad
 
 El Centro de entrenamiento Android mantiene ejemplos en el almacenamiento privado del dispositivo. Cada ejemplo puede ser:
