@@ -278,6 +278,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
       final researchParts = <String>[];
       final researchUrls = <String>[];
+      final webEvidence = <String>[];
       if (researchRequested) {
         if (_globalKnowledge.isConfigured) {
           try {
@@ -297,6 +298,7 @@ class _ChatScreenState extends State<ChatScreen> {
           final results = await const WebSearch().search(text);
           if (results.isNotEmpty) {
             researchUrls.addAll(results.map((s) => s.url));
+            webEvidence.addAll(results.map((s) => s.promptCitation));
             researchParts.add(
               'RESULTADOS DE BÚSQUEDA WEB (DuckDuckGo; fragmentos que deben verificarse en la página original):\n'
               '${results.map((s) => s.promptCitation).join('\n\n')}',
@@ -310,6 +312,7 @@ class _ChatScreenState extends State<ChatScreen> {
           final sources = await const WikipediaResearch().search(text);
           if (sources.isNotEmpty) {
             researchUrls.addAll(sources.map((s) => s.url));
+            webEvidence.addAll(sources.map((s) => s.promptCitation));
             researchParts.add(
               'FUENTES ENCICLOPÉDICAS (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
             );
@@ -336,6 +339,7 @@ class _ChatScreenState extends State<ChatScreen> {
             final inspected = await _pageResearch.inspect(text, researchUrls);
             if (inspected != null && inspected.sources.isNotEmpty) {
               researchParts.add(inspected.promptContext);
+              webEvidence.insertAll(0, inspected.sources.where((s) => s.content.trim().isNotEmpty).map((s) => '${s.title}\n${s.url}\n${s.content.length > 900 ? s.content.substring(0, 900) : s.content}'));
             }
           } catch (_) {
             researchParts.add('No se pudo leer el contenido completo de las páginas; solo se dispone de los fragmentos de búsqueda.');
@@ -359,10 +363,22 @@ class _ChatScreenState extends State<ChatScreen> {
         {'role': 'system', 'text': systemPrompt},
         ..._messages.where((m) => m['text']!.isNotEmpty),
       ];
+      try {
       await for (final token in _brain.answer(history)) {
         if (!mounted) return;
         setState(() => _messages.last['text'] = (_messages.last['text'] ?? '') + token);
         if (fromWeb) _emitWebEvent({'type': 'token', 'id': requestId, 'token': token});
+        _scrollToEnd();
+      }
+      } catch (e) {
+        // Si falla la inferencia, conservar el resultado de la investigación.
+        // No presentar fragmentos recuperados como una respuesta generada.
+        if (!researchRequested || webEvidence.isEmpty) rethrow;
+        final evidence = webEvidence.take(4).join('\n\n');
+        final fallback = 'El motor local no pudo generar la respuesta. Estos son los resultados recuperados de la web; son fragmentos de fuentes, no una síntesis verificada:\n\n$evidence';
+        if (!mounted) return;
+        setState(() => _messages.last['text'] = fallback);
+        if (fromWeb) _emitWebEvent({'type': 'token', 'id': requestId, 'token': fallback});
         _scrollToEnd();
       }
       await _save();
