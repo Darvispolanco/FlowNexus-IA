@@ -34,7 +34,7 @@ void main() {
         maxCharacters: 1000,
       );
       expect(result.last, history.last);
-      final positions = result.map((m) => history.indexOf(m)).toList();
+      final positions = result.map((m) => history.indexWhere((original) => original['text'] == m['text'])).toList();
       expect(positions, orderedEquals([...positions]..sort()));
       expect(history, original);
     });
