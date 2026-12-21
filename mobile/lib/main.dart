@@ -130,7 +130,6 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _handleBridgeMessage(JavaScriptMessage message) {
-    if (message.message.length > 14000) return;
     try {
       final data = jsonDecode(message.message);
       if (data is! Map<String, dynamic>) return;
@@ -140,8 +139,8 @@ class _ChatScreenState extends State<ChatScreen> {
         _emitWebEvent({'type': 'capabilities', 'id': id, ..._webSnapshot()});
       } else if (type == 'send') {
         final text = data['text'];
-        if (text is! String || text.trim().isEmpty || text.length > 12000) {
-          _emitWebEvent({'type': 'error', 'id': id, 'message': 'Mensaje vacío o demasiado largo.'});
+        if (text is! String || text.trim().isEmpty) {
+          _emitWebEvent({'type': 'error', 'id': id, 'message': 'El mensaje está vacío.'});
           return;
         }
         _send(fromWeb: true, requestId: id, externalPrompt: text);
