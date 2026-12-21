@@ -12,7 +12,7 @@ class LocalBrain {
   int _contextSize = 1024;
   bool get isLoaded => _loaded;
   String? get modelPath => _modelPath;
-  int get contextCharacterBudget => (_contextSize * 0.32).floor().clamp(256, 1200).toInt();
+  int get contextCharacterBudget => (_contextSize * 0.45).floor().clamp(256, 1200).toInt();
   int get inputChunkCharacters => (_contextSize * 0.38).floor().clamp(400, 1400).toInt();
 
   List<String> _splitLongText(String input, int maxCharacters) {
