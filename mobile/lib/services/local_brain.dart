@@ -184,7 +184,7 @@ class LocalBrain {
     for (final item in system) {
       final text = item['text']!.trim();
       if (text.isEmpty) continue;
-      final remaining = promptBudget - used;
+      final remaining = (promptBudget * 0.45).floor() - used - latest['text']!.length;
       if (remaining <= 0) break;
       final value = text.length <= remaining
           ? text
@@ -223,7 +223,7 @@ class LocalBrain {
       role: m['role']!,
       content: m['text']!,
     )).toList();
-    final maxTokensPerStage = (_contextSize ~/ 2).clamp(384, 768);
+    final maxTokensPerStage = (_contextSize ~/ 2).clamp(384, 768).toInt();
     String? previousStage;
 
     while (true) {
@@ -241,8 +241,38 @@ class LocalBrain {
       final generated = stage.toString();
       // Una etapa claramente más corta suele indicar que el modelo terminó
       // normalmente. Evitamos continuar respuestas vacías o repetitivas.
+      final trimmed = generated.trimRight();
+      final endedCleanly = RegExp(r'[.!?…][\"”’)]?
+
+      if (previousStage == generated) break;
+      previousStage = generated;
+      final tail = generated.length > 1800
+          ? generated.substring(generated.length - 1800)
+          : generated;
+      messages = [
+        ChatMessage(
+          role: 'system',
+          content: 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa todos los puntos pendientes. Pregunta original: $originalQuestion',
+        ),
+        ChatMessage(role: 'assistant', content: tail),
+        ChatMessage(
+          role: 'user',
+          content: 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
+        ),
+      ];
+
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_loaded) await _controller.dispose();
+    _loaded = false;
+    _modelPath = null;
+  }
+}
+).hasMatch(trimmed);
       final reachedStageBudget = generated.length >= maxTokensPerStage * 3;
-      if (!reachedStageBudget || generated.trim().isEmpty) break;
+      if (!reachedStageBudget || endedCleanly || generated.trim().isEmpty) break;
 
       if (previousStage == generated) break;
       previousStage = generated;
