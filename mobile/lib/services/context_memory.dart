@@ -90,7 +90,7 @@ class ContextMemory {
       final recency = (i + 1) / history.length;
       final recentBonus = isFollowUp && lastIndex - i <= recentMessages ? 0.12 : 0.0;
       final score = coverage * 3 + density + recency * 0.15 + recentBonus;
-      if (score > 0) {
+      if (overlap > 0 || (isFollowUp && recentBonus > 0)) {
         scored.add((index: i, score: score, text: text));
       }
     }
