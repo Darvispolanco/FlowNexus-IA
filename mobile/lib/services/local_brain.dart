@@ -26,9 +26,9 @@ class LocalBrain {
       var end = (start + maxCharacters).clamp(0, text.length);
       if (end < text.length) {
         final window = text.substring(start, end);
-        final paragraph = window.lastIndexOf('\\n\\n');
-        final sentence = window.lastIndexOf(RegExp(r'[.!?;]\\s'));
-        final whitespace = window.lastIndexOf(RegExp(r'\\s'));
+        final paragraph = window.lastIndexOf('\n\n');
+        final sentence = window.lastIndexOf(RegExp(r'[.!?;]\s'));
+        final whitespace = window.lastIndexOf(RegExp(r'\s'));
         final boundary = [paragraph, sentence, whitespace].reduce((a, b) => a > b ? a : b);
         if (boundary > maxCharacters ~/ 2) end = start + boundary + 1;
       }
@@ -305,7 +305,7 @@ class LocalBrain {
       },
       {
         'role': 'user',
-        'text': 'Atiende la solicitud principal identificable en el documento completo. Integra todas las partes analizadas, conserva los matices y distingue los datos confirmados de las inferencias.\n\nNOTAS INTEGRADAS DEL DOCUMENTO COMPLETO:\n${level.join('\\n\\n')}',
+        'text': 'Atiende la solicitud principal identificable en el documento completo. Integra todas las partes analizadas, conserva los matices y distingue los datos confirmados de las inferencias.\n\nNOTAS INTEGRADAS DEL DOCUMENTO COMPLETO:\n${level.join('\n\n')}',
       },
     ];
     yield* _answerStandard(finalPrompt);
