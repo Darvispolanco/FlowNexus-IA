@@ -169,33 +169,35 @@ class LocalBrain {
           (m['text'] ?? '').trim().isNotEmpty;
     }).toList();
 
-    // Conserva siempre las instrucciones del sistema y los turnos más recientes.
+    // Reserva espacio para la pregunta actual antes de añadir contexto externo.
     final system = valid.where((m) => m['role'] == 'system').toList();
     final turns = valid.where((m) => m['role'] != 'system').toList();
-    final recent = turns.length > 6
-        ? turns.sublist(turns.length - 6)
-        : turns;
-    final selected = <Map<String, String>>[...system, ...recent];
-
-    const totalBudget = 7000;
-    var remaining = totalBudget;
-    final result = <Map<String, String>>[];
-    for (var i = 0; i < selected.length; i++) {
-      final item = selected[i];
-      final isSystem = item['role'] == 'system';
-      final perMessageLimit = isSystem ? 2200 : 1400;
-      final text = (item['text'] ?? '').trim();
-      final allowance = remaining < perMessageLimit ? remaining : perMessageLimit;
-      if (allowance <= 0) continue;
-      final clipped = text.length > allowance
-          ? '${text.substring(0, allowance)}…'
-          : text;
-      result.add({
-        'role': item['role']!,
-        'text': clipped,
-      });
-      remaining -= clipped.length;
+    if (turns.isEmpty) return <Map<String, String>>[];
+    final latest = turns.last;
+    const totalBudget = 1800;
+    String clip(String value, int limit) {
+      final chars = value.trim().runes.toList();
+      if (chars.length <= limit) return value.trim();
+      return String.fromCharCodes(chars.take(limit));
     }
+    final current = clip(latest['text'] ?? '', 900);
+    var remaining = totalBudget - current.length;
+    final result = <Map<String, String>>[];
+    for (final item in system) {
+      if (remaining <= 0) break;
+      final value = clip(item['text'] ?? '', remaining < 650 ? remaining : 650);
+      if (value.isNotEmpty) result.add({'role': 'system', 'text': value});
+      remaining -= value.length;
+    }
+    final previous = <Map<String, String>>[];
+    for (final item in turns.reversed.skip(1)) {
+      if (remaining <= 0 || previous.length >= 4) break;
+      final value = clip(item['text'] ?? '', remaining < 350 ? remaining : 350);
+      if (value.isNotEmpty) previous.insert(0, {'role': item['role']!, 'text': value});
+      remaining -= value.length;
+    }
+    result.addAll(previous);
+    result.add({'role': latest['role']!, 'text': current});
     return result;
   }
 
@@ -214,7 +216,7 @@ class LocalBrain {
       messages: messages,
       template: 'chatml',
       temperature: 0.7,
-      maxTokens: 256,
+      maxTokens: 128,
     );
   }
 
