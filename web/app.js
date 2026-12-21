@@ -92,6 +92,14 @@ async function initialize(){
     addBubble('assistant',error.message,'error');
   }
 }
+// Respuestas locales deterministas para saludos: no requieren inferencia ni búsqueda.
+function conversationalReply(text){
+  const q=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim();
+  if(/^(hola|buenas|buenos dias|buenas tardes|buenas noches)( (hola|buenas|buenos dias|buenas tardes|buenas noches))?$/.test(q)) return '¡Hola! ¿En qué puedo ayudarte?';
+  if(/^(si )?(hola )?(como estas|que tal|como te va)( (como estas|que tal|como te va))?$/.test(q)) return 'Estoy listo para ayudarte. ¿Qué necesitas?';
+  if(/^(gracias|muchas gracias|ok|de acuerdo)$/.test(q)) return 'De nada. ¿En qué más puedo ayudarte?';
+  return null;
+}
 composer.addEventListener('submit',async event=>{
   event.preventDefault();
   const text=prompt.value.trim();
@@ -103,7 +111,10 @@ composer.addEventListener('submit',async event=>{
   const output=addBubble('assistant','', 'pending');
   busy=true;send.disabled=true;
   try{
-    if(webOnly||!capabilities?.localInference){
+    const quick=conversationalReply(text);
+    if(quick!==null){
+      output.textContent=quick;
+    }else if(webOnly||!capabilities?.localInference){
       output.textContent=await researchAnswer(text);
     }else await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
       output.textContent+=token;
