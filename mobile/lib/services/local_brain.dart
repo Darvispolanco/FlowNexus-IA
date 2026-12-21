@@ -248,20 +248,25 @@ class LocalBrain {
 
       if (previousStage == generated) break;
       previousStage = generated;
-      final tail = generated.length > 1800
-          ? generated.substring(generated.length - 1800)
+      final tailLimit = (_contextSize ~/ 2).clamp(256, 1200).toInt();
+      final tail = generated.length > tailLimit
+          ? generated.substring(generated.length - tailLimit)
           : generated;
-      messages = [
-        ChatMessage(
-          role: 'system',
-          content: 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa todos los puntos pendientes. Pregunta original: $originalQuestion',
-        ),
-        ChatMessage(role: 'assistant', content: tail),
-        ChatMessage(
-          role: 'user',
-          content: 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
-        ),
-      ];
+      final continuationHistory = _fitPrompt([
+        {
+          'role': 'system',
+          'text': 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa los puntos pendientes. Pregunta original: $originalQuestion',
+        },
+        {'role': 'assistant', 'text': tail},
+        {
+          'role': 'user',
+          'text': 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
+        },
+      ]);
+      messages = continuationHistory.map((item) => ChatMessage(
+        role: item['role']!,
+        content: item['text']!,
+      )).toList();
 
     }
   }
