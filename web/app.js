@@ -169,7 +169,7 @@ async function researchAnswer(question){
 // Registra conocimiento factual surgido de una conversación, sin transmitir el historial.
 // Las consultas personales o sensibles nunca se proponen para la memoria compartida.
 function isShareableKnowledgeQuestion(question,answer){
-  const privatePattern=/\\b(mi|mis|yo|me|mío|mía|tengo|siento|estoy|soy|salud|diagnóstico|medicamento|contraseña|password|dirección|teléfono|cuenta bancaria|tarjeta|familia|amigo|pareja|dónde vivo|where do i live|my health|my password)\\b/i;
+  const privatePattern=/\b(mi|mis|yo|me|mío|mía|tengo|siento|estoy|soy|salud|diagnóstico|medicamento|contraseña|password|dirección|teléfono|cuenta bancaria|tarjeta|familia|amigo|pareja|dónde vivo|where do i live|my health|my password)\b/i;
   if(privatePattern.test(question)||privatePattern.test(answer)) return false;
   return question.trim().length>=20 && answer.trim().length>=40;
 }
