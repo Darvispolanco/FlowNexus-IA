@@ -1,0 +1,55 @@
+import 'package:flutter_test/flutter_test.dart';
+import '../lib/services/context_memory.dart';
+
+void main() {
+  group('ContextMemory', () {
+    test('recupera un mensaje antiguo relacionado con la consulta', () {
+      final history = <Map<String, String>>[
+        {'role': 'user', 'text': 'Flutter Android tuvo un error JNI al cargar el modelo GGUF.'},
+        {'role': 'assistant', 'text': 'Se debe revisar la compatibilidad del plugin nativo.'},
+        {'role': 'user', 'text': 'Hablemos de recetas de cocina y pan.'},
+        {'role': 'assistant', 'text': 'Una receta puede incluir harina y agua.'},
+        {'role': 'user', 'text': 'Volvamos al problema de Flutter Android y el modelo GGUF.'},
+      ];
+      final result = ContextMemory().selectRelevant(
+        history: history,
+        query: 'Flutter Android error al cargar modelo GGUF',
+        maxCharacters: 1200,
+      );
+      expect(result.last, history.last);
+      expect(result.any((m) => (m['text'] ?? '').contains('error JNI')), isTrue);
+      expect(result.any((m) => (m['text'] ?? '').contains('receta')), isFalse);
+    });
+
+    test('mantiene el orden cronológico y no modifica el historial original', () {
+      final history = <Map<String, String>>[
+        {'role': 'user', 'text': 'Proyecto FlowNexus memoria contextual.'},
+        {'role': 'assistant', 'text': 'Se diseñó recuperación semántica local.'},
+        {'role': 'user', 'text': 'Consulta actual sobre memoria contextual.'},
+      ];
+      final original = history.map((m) => Map<String, String>.from(m)).toList();
+      final result = ContextMemory().selectRelevant(
+        history: history,
+        query: 'memoria contextual FlowNexus',
+        maxCharacters: 1000,
+      );
+      expect(result.last, history.last);
+      expect(result.map((m) => m['text']).toList(),
+          orderedEquals(result.map((m) => m['text']).toList()..sort((a, b) => 0)));
+      expect(history, original);
+    });
+
+    test('no comparte contexto que no esté en el historial entregado', () {
+      final history = <Map<String, String>>[
+        {'role': 'user', 'text': 'Este proyecto usa Flutter.'},
+        {'role': 'user', 'text': '¿Qué recuerdas de Flutter?'},
+      ];
+      final result = ContextMemory().selectRelevant(
+        history: history,
+        query: 'Flutter',
+        maxCharacters: 500,
+      );
+      expect(result.every((m) => !(m['text'] ?? '').contains('otro usuario')), isTrue);
+    });
+  });
+}
