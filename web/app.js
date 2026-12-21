@@ -113,7 +113,7 @@ composer.addEventListener('submit',async event=>{
   }catch(error){
     output.classList.remove('pending');output.classList.add('error');
     try{output.textContent=await researchAnswer(text);output.classList.remove('error');}
-    catch{output.textContent='No se pudo completar la investigación. Comprueba la conexión e inténtalo de nuevo.';}
+    catch{showRetry(output,text);}
   }finally{
     busy=false;send.disabled=false;prompt.focus();
   }
@@ -149,4 +149,33 @@ async function researchAnswer(question){
     return (i+1)+'. '+String(r.title||'Fuente')+'\\n'+excerpt+'\\n'+String(r.url||'');
   });
   return 'Resultados de investigación web (evidencia recuperada, no una respuesta sintetizada por el modelo):\\n\\n'+lines.join('\\n\\n')+'\\n\\nContrasta las fuentes antes de dar por confirmada la información.';
+}
+
+function showRetry(output,question){
+  output.classList.remove('pending');
+  output.classList.add('error');
+  output.textContent='No se pudo completar la respuesta. Comprueba la conexión.';
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent='Reintentar';
+  button.style.cssText='display:block;margin-top:10px;padding:8px 14px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;cursor:pointer';
+  output.appendChild(button);
+  button.addEventListener('click',async()=>{
+    if(busy)return;
+    busy=true;send.disabled=true;button.disabled=true;
+    output.classList.remove('error');output.classList.add('pending');output.textContent='Reintentando…';
+    try{
+      if(!webOnly&&capabilities?.localInference){
+        let answer='';
+        await window.FlowNexusBridge.sendMessage(question,{onToken:t=>{answer+=t;output.textContent=answer;}});
+        if(!answer.trim())throw new Error('Respuesta vacía');
+      }else{
+        output.textContent=await researchAnswer(question);
+      }
+      output.classList.remove('pending');
+    }catch{
+      try{output.textContent=await researchAnswer(question);output.classList.remove('pending');}
+      catch{showRetry(output,question);}
+    }finally{busy=false;send.disabled=false;conversation.scrollTop=conversation.scrollHeight;}
+  });
 }
