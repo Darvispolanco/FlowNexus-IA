@@ -381,6 +381,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (fromWeb) _emitWebEvent({'type': 'token', 'id': requestId, 'token': fallback});
         _scrollToEnd();
       }
+      _splitLongAssistantMessages();
       await _save();
     } catch (e) {
       var saveError = '';
@@ -402,6 +403,31 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (fromWeb) _emitWebEvent({'type': 'complete', 'id': requestId, 'snapshot': _webSnapshot()});
     }
+  }
+
+  /// Persiste las respuestas extensas como varios mensajes consecutivos,
+  /// manteniendo el contenido completo y el mismo orden conversacional.
+  void _splitLongAssistantMessages() {
+    final expanded = <Map<String, String>>[];
+    for (final message in _messages) {
+      var remaining = message['text'] ?? '';
+      if (message['role'] != 'assistant' || remaining.length <= 900) {
+        expanded.add(Map<String, String>.from(message));
+        continue;
+      }
+      while (remaining.length > 900) {
+        final candidate = remaining.substring(0, 900);
+        final matches = RegExp(r'[.!?…]\s+').allMatches(candidate).toList();
+        if (matches.isEmpty) break;
+        final splitAt = matches.last.end;
+        expanded.add({'role': 'assistant', 'text': remaining.substring(0, splitAt).trimRight()});
+        remaining = remaining.substring(splitAt).trimLeft();
+      }
+      if (remaining.isNotEmpty) expanded.add({'role': 'assistant', 'text': remaining});
+    }
+    _messages
+      ..clear()
+      ..addAll(expanded);
   }
 
   void _scrollToEnd() {
