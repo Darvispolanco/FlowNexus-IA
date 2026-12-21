@@ -176,7 +176,7 @@ class LocalBrain {
 
     // Estimación conservadora: ~2 caracteres por token, reservando espacio
     // para que el motor genere la respuesta sin agotar la ventana de contexto.
-    final promptBudget = (_contextSize * 2).floor();
+    final promptBudget = _contextSize;
     final latest = turns.last;
     final result = <Map<String, String>>[];
     var used = 0;
