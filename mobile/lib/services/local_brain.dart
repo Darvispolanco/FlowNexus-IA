@@ -242,7 +242,9 @@ class LocalBrain {
       // Una etapa claramente más corta suele indicar que el modelo terminó
       // normalmente. Evitamos continuar respuestas vacías o repetitivas.
       final trimmed = generated.trimRight();
-      final endedCleanly = RegExp(r'[.!?…][\"”’)]?
+      final endedCleanly = RegExp(r'[.!?…]["”’)]?$').hasMatch(trimmed);
+      final reachedStageBudget = generated.length >= maxTokensPerStage * 3;
+      if (!reachedStageBudget || endedCleanly || generated.trim().isEmpty) break;
 
       if (previousStage == generated) break;
       previousStage = generated;
