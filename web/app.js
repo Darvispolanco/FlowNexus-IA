@@ -28,6 +28,19 @@ window.FlowNexusBridge={
 window.FlowNexusUI={
   onNativeEvent(event){
     if(!event||typeof event!=='object') return;
+    if(event.type==='conversationReset'){
+      conversation.replaceChildren();
+      showWelcome();
+      conversation.dataset.hydrated='yes';
+      capabilities=event;
+      connection.textContent=event.localInference===true?'Cerebro neuronal local activo':'Preparando cerebro local';
+      runtime.textContent=event.localInference===true?'En línea':'Preparando';
+      send.disabled=busy;
+      prompt.value='';
+      prompt.style.height='auto';
+      prompt.focus();
+      return;
+    }
     if(event.type==='ready'||event.type==='runtime'||event.type==='capabilities'){
       capabilities=event;
       const available=event.localInference===true;
@@ -68,6 +81,20 @@ window.FlowNexusUI={
   }
 };
 
+function showWelcome(){
+  const welcome=document.createElement('div');
+  welcome.className='welcome';
+  welcome.id='welcome';
+  const orb=document.createElement('div');
+  orb.className='orb';
+  orb.textContent='✳';
+  const heading=document.createElement('h1');
+  heading.textContent='Piensa. Investiga. Construye.';
+  const description=document.createElement('p');
+  description.textContent='Escribe tu pregunta para conversar con FlowNexus. El modelo neuronal se ejecuta en tu dispositivo.';
+  welcome.append(orb,heading,description);
+  conversation.appendChild(welcome);
+}
 function addBubble(role,text,extra=''){
   const el=document.createElement('div');
   el.className='message '+role+(extra?' '+extra:'');
