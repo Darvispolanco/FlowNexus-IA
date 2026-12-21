@@ -5,6 +5,7 @@ on:
     branches: [beta/neural-foundation]
     paths:
       - "web/**"
+      - "index.html"
       - ".github/workflows/deploy-pages.yml"
   pull_request:
     paths:
