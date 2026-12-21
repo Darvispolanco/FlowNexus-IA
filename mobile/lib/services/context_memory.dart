@@ -1,6 +1,10 @@
 /// Recuperación local y privada de contexto desde el historial completo.
 /// No modifica ni elimina mensajes almacenados.
 class ContextMemory {
+  static const _followUpTerms = <String>{
+    'si', 'sí', 'hazlo', 'continua', 'continúe', 'continúa', 'sigue',
+    'adelante', 'correcto', 'eso', 'ok', 'vale', 'perfecto', 'procede',
+  };
   static const _stopWords = <String>{
     'para','como','pero','porque','cuando','donde','desde','hasta','sobre',
     'entre','este','esta','estos','estas','tambien','tiene','tienen','puede',
@@ -29,6 +33,7 @@ class ContextMemory {
     if (history.isEmpty) return const [];
     final queryTerms = _terms(query);
     final lastIndex = history.length - 1;
+    final isFollowUp = queryTerms.isEmpty || queryTerms.every(_followUpTerms.contains);
     final selected = <int>{lastIndex};
     final scored = <({int index, double score, int length})>[];
 
@@ -42,7 +47,7 @@ class ContextMemory {
       final coverage = queryTerms.isEmpty ? 0.0 : overlap / queryTerms.length;
       final density = terms.isEmpty ? 0.0 : overlap / terms.length;
       final recency = (i + 1) / history.length;
-      final recentBonus = lastIndex - i <= recentMessages ? 0.12 : 0.0;
+      final recentBonus = isFollowUp && lastIndex - i <= recentMessages ? 0.12 : 0.0;
       final score = coverage * 3 + density + recency * 0.15 + recentBonus;
       if (score > 0) {
         scored.add((index: i, score: score, length: text.length));
