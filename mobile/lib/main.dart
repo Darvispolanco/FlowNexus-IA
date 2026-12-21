@@ -12,7 +12,6 @@ import 'services/web_search.dart';
 import 'services/crossref_research.dart';
 import 'services/global_knowledge.dart';
 import 'services/research_page_service.dart';
-import 'screens/training_center_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -180,6 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _title='Nueva conversación';
       _error=null;
     });
+    _emitWebEvent({'type':'conversationReset', ..._webSnapshot()});
   }
 
   Future<void> _openConversation(StoredConversation item) async {
@@ -202,6 +202,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _conversationId=DateTime.now().microsecondsSinceEpoch.toString();
         _title='Nueva conversación';
       });
+      _emitWebEvent({'type':'conversationReset', ..._webSnapshot()});
     }
     _conversations=await _store.list();
     if(mounted) setState((){});
@@ -469,7 +470,6 @@ class _ChatScreenState extends State<ChatScreen> {
         Text(_researching ? 'Investigando automáticamente en la web…' : (_brain.isLoaded?'Cerebro local activo':'IA local · sin API externa'),style:const TextStyle(fontSize:11,color:Colors.white60)),
       ]),
       actions:[
-        IconButton(tooltip:'Centro de entrenamiento',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const TrainingCenterScreen())),icon:const Icon(Icons.school_outlined)),
         IconButton(tooltip:'Buscar fuentes académicas',onPressed:_findSource,icon:const Icon(Icons.manage_search)),
         IconButton(tooltip:'Historial',onPressed:_showConversations,icon:const Icon(Icons.history)),
         IconButton(tooltip:'Exportar TXT',onPressed:_exportConversation,icon:const Icon(Icons.file_download_outlined)),
