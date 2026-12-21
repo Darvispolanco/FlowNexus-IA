@@ -116,10 +116,14 @@ composer.addEventListener('submit',async event=>{
       output.textContent=quick;
     }else if(webOnly||!capabilities?.localInference){
       output.textContent=await researchAnswer(text);
-    }else await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
-      output.textContent+=token;
-      conversation.scrollTop=conversation.scrollHeight;
-    }});
+    }else {
+      await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
+        output.textContent+=token;
+        conversation.scrollTop=conversation.scrollHeight;
+      }});
+      // Aprendizaje conversacional automático: solo pregunta/respuesta actual y fuentes públicas.
+      void learnFromConversation(text,output.textContent).catch(()=>{});
+    }
     output.classList.remove('pending');
   }catch(error){
     output.classList.remove('pending');output.classList.add('error');
@@ -160,6 +164,34 @@ async function researchAnswer(question){
     return (i+1)+'. '+String(r.title||'Fuente')+'\\n'+excerpt+'\\n'+String(r.url||'');
   });
   return 'Resultados de investigación web (evidencia recuperada, no una respuesta sintetizada por el modelo):\\n\\n'+lines.join('\\n\\n')+'\\n\\nContrasta las fuentes antes de dar por confirmada la información.';
+}
+
+// Registra conocimiento factual surgido de una conversación, sin transmitir el historial.
+// Las consultas personales o sensibles nunca se proponen para la memoria compartida.
+function isShareableKnowledgeQuestion(question,answer){
+  const privatePattern=/\\b(mi|mis|yo|me|mío|mía|tengo|siento|estoy|soy|salud|diagnóstico|medicamento|contraseña|password|dirección|teléfono|cuenta bancaria|tarjeta|familia|amigo|pareja|dónde vivo|where do i live|my health|my password)\\b/i;
+  if(privatePattern.test(question)||privatePattern.test(answer)) return false;
+  return question.trim().length>=20 && answer.trim().length>=40;
+}
+
+async function learnFromConversation(question,answer){
+  if(!isShareableKnowledgeQuestion(question,answer)) return;
+  // El backend recibe únicamente una consulta general, la respuesta sintetizada y URLs públicas.
+  const searchResponse=await fetch(researchApi+'/research/search?'+new URLSearchParams({q:question.trim().slice(0,300),limit:'6'}),{signal:AbortSignal.timeout(30000)});
+  if(!searchResponse.ok) return;
+  const results=await searchResponse.json();
+  if(!Array.isArray(results)) return;
+  const urls=[...new Set(results.map(item=>item?.url).filter(url=>typeof url==='string'&&url.startsWith('https://'))) ].slice(0,6);
+  if(urls.length<3) return;
+  const inspectResponse=await fetch(researchApi+'/research/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:question.trim().slice(0,300),source_urls:urls}),signal:AbortSignal.timeout(60000)});
+  if(!inspectResponse.ok) return;
+  const inspected=await inspectResponse.json();
+  const sources=Array.isArray(inspected.sources)?inspected.sources:[];
+  const independent=[...new Set(sources.map(source=>source.domain).filter(Boolean))];
+  if(independent.length<3) return;
+  const verifiedUrls=sources.map(source=>source.url).filter(url=>typeof url==='string'&&url.startsWith('https://'));
+  if(verifiedUrls.length<3) return;
+  await fetch(researchApi+'/research/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim:question.trim().slice(0,3000),summary:answer.trim().slice(0,8000),category:'general',language:'es',source_urls:verifiedUrls.slice(0,8)}),signal:AbortSignal.timeout(60000)});
 }
 
 function showRetry(output,question){
