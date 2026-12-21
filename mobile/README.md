@@ -86,3 +86,7 @@ La verificación y registro de propuestas está disponible en el backend mediant
 hasta incorporar una verificación semántica robusta y controles antiabuso. La
 exportación de conocimientos aprobados para entrenamiento se realiza mediante el
 endpoint administrativo, nunca con historiales privados de usuarios.
+
+## Compilación de verificación
+
+La respuesta alternativa muestra evidencia web si falla la inferencia local. La compilación Android incluye este cambio; requiere prueba en dispositivo.
