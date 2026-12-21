@@ -1,5 +1,5 @@
 const CACHE_PREFIX='flownexus-web-';
-const CACHE_VERSION='v4';
+const CACHE_VERSION='v5';
 const CACHE=CACHE_PREFIX+CACHE_VERSION;
 const SHELL=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icons/icon.svg'];
 self.addEventListener('install',event=>{
