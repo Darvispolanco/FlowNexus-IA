@@ -95,6 +95,22 @@ function showWelcome(){
   welcome.append(orb,heading,description);
   conversation.appendChild(welcome);
 }
+function appendStreamedToken(current,token){
+  current.textContent+=token;
+  conversation.scrollTop=conversation.scrollHeight;
+  if(current.textContent.length<900) return current;
+  const text=current.textContent;
+  const floor=Math.max(0,text.length-260);
+  let split=-1;
+  for(const marker of ['\\n','. ','? ','! ','; ']){
+    const found=text.lastIndexOf(marker);
+    if(found>floor) split=Math.max(split,found+(marker==='\\n'?1:1));
+  }
+  if(split<1) return current;
+  const remainder=text.slice(split).trimStart();
+  current.textContent=text.slice(0,split).trimEnd();
+  return addBubble('assistant',remainder);
+}
 function addBubble(role,text,extra=''){
   const el=document.createElement('div');
   el.className='message '+role+(extra?' '+extra:'');
@@ -135,7 +151,7 @@ composer.addEventListener('submit',async event=>{
   prompt.style.height='auto';
   document.querySelector('#welcome')?.remove();
   addBubble('user',text);
-  const output=addBubble('assistant','', 'pending');
+  let output=addBubble('assistant','', 'pending');
   busy=true;send.disabled=true;
   try{
     const quick=conversationalReply(text);
@@ -145,8 +161,7 @@ composer.addEventListener('submit',async event=>{
       output.textContent=await researchAnswer(text);
     }else {
       await window.FlowNexusBridge.sendMessage(text,{onToken:token=>{
-        output.textContent+=token;
-        conversation.scrollTop=conversation.scrollHeight;
+        output=appendStreamedToken(output,token);
       }});
       // Aprendizaje conversacional automático: solo pregunta/respuesta actual y fuentes públicas.
       void learnFromConversation(text,output.textContent).catch(()=>{});
@@ -171,7 +186,7 @@ initialize();
 
 // Public research fallback. Only the current question is sent, never chat history.
 async function researchAnswer(question){
-  const q=question.trim().slice(0,300);
+  const q=question.trim();
   if(q.length<2) return 'Escribe una pregunta más específica para investigar.';
   const response=await fetch(researchApi+'/research/search?'+new URLSearchParams({q,limit:'5'}),{signal:AbortSignal.timeout(45000)});
   if(!response.ok) throw new Error('Búsqueda no disponible');
@@ -237,7 +252,8 @@ function showRetry(output,question){
     try{
       if(!webOnly&&capabilities?.localInference){
         let answer='';
-        await window.FlowNexusBridge.sendMessage(question,{onToken:t=>{answer+=t;output.textContent=answer;}});
+        let retryOutput=output;
+        await window.FlowNexusBridge.sendMessage(question,{onToken:t=>{answer+=t;retryOutput=appendStreamedToken(retryOutput,t);}});
         if(!answer.trim())throw new Error('Respuesta vacía');
       }else{
         output.textContent=await researchAnswer(question);
