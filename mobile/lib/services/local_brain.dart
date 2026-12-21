@@ -23,7 +23,7 @@ class LocalBrain {
     final chunks = <String>[];
     var start = 0;
     while (start < text.length) {
-      var end = (start + maxCharacters).clamp(0, text.length);
+      var end = (start + maxCharacters).clamp(0, text.length).toInt();
       if (end < text.length) {
         final window = text.substring(start, end);
         final paragraph = window.lastIndexOf('\n\n');
@@ -35,7 +35,7 @@ class LocalBrain {
       final part = text.substring(start, end).trim();
       if (part.isNotEmpty) chunks.add(part);
       if (end >= text.length) break;
-      start = (end - overlap).clamp(start + 1, text.length);
+      start = (end - overlap).clamp(start + 1, text.length).toInt();
     }
     return chunks;
   }
