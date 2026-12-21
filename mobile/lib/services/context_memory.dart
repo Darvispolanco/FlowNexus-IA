@@ -13,7 +13,7 @@ class ContextMemory {
   Set<String> _terms(String value) => value
       .toLowerCase()
       .replaceAll(RegExp(r'https?://\S+'), ' ')
-      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+      .replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+'), ' ')
       .split(RegExp(r'\s+'))
       .where((word) => word.length > 2 && !_stopWords.contains(word))
       .toSet();
