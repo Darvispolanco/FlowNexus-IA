@@ -9,6 +9,7 @@ class LocalBrain {
   final LlamaController _controller = LlamaController();
   bool _loaded = false;
   String? _modelPath;
+  int _contextSize = 1024;
   bool get isLoaded => _loaded;
   String? get modelPath => _modelPath;
 
@@ -149,6 +150,7 @@ class LocalBrain {
     final gpu = await _controller.detectGpu();
     final freeMb = gpu.freeRamBytes ~/ (1024 * 1024);
     final context = freeMb < 1200 ? 1024 : (freeMb < 2200 ? 2048 : 3072);
+    _contextSize = context;
     final layers = gpu.vulkanSupported && freeMb >= 2500 ? gpu.recommendedGpuLayers : 0;
     await _controller.loadModel(
       modelPath: file.path,
@@ -160,64 +162,107 @@ class LocalBrain {
     _loaded = true;
   }
 
-  /// Limita el contexto para evitar que llama.cpp rechace el prompt
-  /// cuando el historial y los resultados de investigación exceden la ventana.
+  /// Conserva íntegra la consulta actual y prioriza el contexto reciente dentro
+  /// de la ventana real del modelo. El archivo histórico nunca se modifica.
   List<Map<String, String>> _fitPrompt(List<Map<String, String>> history) {
     final valid = history.where((m) {
       final role = m['role'];
       return const {'system', 'user', 'assistant'}.contains(role) &&
           (m['text'] ?? '').trim().isNotEmpty;
     }).toList();
-
-    // Reserva espacio para la pregunta actual antes de añadir contexto externo.
     final system = valid.where((m) => m['role'] == 'system').toList();
     final turns = valid.where((m) => m['role'] != 'system').toList();
     if (turns.isEmpty) return <Map<String, String>>[];
+
+    // Estimación conservadora: ~2 caracteres por token, reservando espacio
+    // para que el motor genere la respuesta sin agotar la ventana de contexto.
+    final promptBudget = (_contextSize * 2).floor();
     final latest = turns.last;
-    const totalBudget = 1800;
-    String clip(String value, int limit) {
-      final chars = value.trim().runes.toList();
-      if (chars.length <= limit) return value.trim();
-      return String.fromCharCodes(chars.take(limit));
-    }
-    final current = clip(latest['text'] ?? '', 900);
-    var remaining = totalBudget - current.length;
     final result = <Map<String, String>>[];
+    var used = 0;
+
     for (final item in system) {
+      final text = item['text']!.trim();
+      if (text.isEmpty) continue;
+      final remaining = promptBudget - used;
       if (remaining <= 0) break;
-      final value = clip(item['text'] ?? '', remaining < 650 ? remaining : 650);
-      if (value.isNotEmpty) result.add({'role': 'system', 'text': value});
-      remaining -= value.length;
+      final value = text.length <= remaining
+          ? text
+          : text.substring(0, remaining);
+      result.add({'role': 'system', 'text': value});
+      used += value.length;
     }
+
+    // La consulta actual nunca se recorta. Si por sí sola excede la ventana
+    // física, el motor lo reportará; el historial persistido permanece íntegro.
     final previous = <Map<String, String>>[];
     for (final item in turns.reversed.skip(1)) {
-      if (remaining <= 0 || previous.length >= 4) break;
-      final value = clip(item['text'] ?? '', remaining < 350 ? remaining : 350);
-      if (value.isNotEmpty) previous.insert(0, {'role': item['role']!, 'text': value});
-      remaining -= value.length;
+      final text = item['text']!.trim();
+      if (text.isEmpty) continue;
+      final cost = text.length;
+      if (used + cost + latest['text']!.length > promptBudget) break;
+      previous.insert(0, {'role': item['role']!, 'text': text});
+      used += cost;
     }
     result.addAll(previous);
-    result.add({'role': latest['role']!, 'text': current});
+    result.add({'role': latest['role']!, 'text': latest['text']!.trim()});
     return result;
   }
 
-  Stream<String> answer(List<Map<String, String>> history) {
+  /// Genera en etapas. Si una etapa consume su presupuesto completo, el modelo
+  /// recibe el final de su propia respuesta y continúa sin pedir otra pregunta.
+  Stream<String> answer(List<Map<String, String>> history) async* {
     if (!_loaded) throw StateError('Carga primero un modelo GGUF local.');
-    final messages = _fitPrompt(history).map((m) => ChatMessage(
+    final fitted = _fitPrompt(history);
+    if (fitted.isEmpty || !fitted.any((m) => m['role'] == 'user')) {
+      throw ArgumentError('El prompt no contiene un mensaje de usuario válido.');
+    }
+
+    final originalQuestion = fitted.lastWhere((m) => m['role'] == 'user')['text']!;
+    var messages = fitted.map((m) => ChatMessage(
       role: m['role']!,
       content: m['text']!,
     )).toList();
-    if (messages.isEmpty || !messages.any((m) => m.role == 'user')) {
-      throw ArgumentError('El prompt no contiene un mensaje de usuario válido.');
+    final maxTokensPerStage = (_contextSize ~/ 2).clamp(384, 768);
+    var continuationCount = 0;
+
+    while (true) {
+      final stage = StringBuffer();
+      await for (final token in _controller.generateChat(
+        messages: messages,
+        template: 'chatml',
+        temperature: 0.7,
+        maxTokens: maxTokensPerStage,
+      )) {
+        stage.write(token);
+        yield token;
+      }
+
+      final generated = stage.toString();
+      // Una etapa claramente más corta suele indicar que el modelo terminó
+      // normalmente. Evitamos continuar respuestas vacías o repetitivas.
+      final reachedStageBudget = generated.length >= maxTokensPerStage * 3;
+      if (!reachedStageBudget || generated.trim().isEmpty) break;
+
+      continuationCount++;
+      final tail = generated.length > 1800
+          ? generated.substring(generated.length - 1800)
+          : generated;
+      messages = [
+        ChatMessage(
+          role: 'system',
+          content: 'Continúa la respuesta en español exactamente desde el punto donde terminó. No repitas el contenido anterior, no reinicies la explicación y completa todos los puntos pendientes. Pregunta original: $originalQuestion',
+        ),
+        ChatMessage(role: 'assistant', content: tail),
+        const ChatMessage(
+          role: 'user',
+          content: 'Continúa desde la última frase, manteniendo la coherencia y sin repetir.',
+        ),
+      ];
+
+      // Protección contra un motor que repita literalmente la misma etapa.
+      if (continuationCount > 0 && generated.trim() == tail.trim()) break;
     }
-    // SmolLM2-Instruct utiliza ChatML. No depender de la autodetección:
-    // el archivo se renombra al integrarlo en el APK y pierde su nombre original.
-    return _controller.generateChat(
-      messages: messages,
-      template: 'chatml',
-      temperature: 0.7,
-      maxTokens: 128,
-    );
   }
 
   Future<void> dispose() async {
