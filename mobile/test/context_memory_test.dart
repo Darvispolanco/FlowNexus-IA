@@ -40,7 +40,7 @@ void main() {
     });
 
     test('extrae una oración relevante de una respuesta histórica extensa', () {
-      final longAnswer = 'NaNFlutter presentó un error JNI al cargar el modelo GGUF. NaN';
+      final longAnswer = '${List.filled(30, 'Contenido general sin relación. ').join()}Flutter presentó un error JNI al cargar el modelo GGUF. ${List.filled(20, 'Más contenido irrelevante. ').join()}';
       final history = <Map<String, String>>[
         {'role': 'assistant', 'text': longAnswer},
         {'role': 'user', 'text': '¿Qué recuerdas del error JNI de Flutter?'},
