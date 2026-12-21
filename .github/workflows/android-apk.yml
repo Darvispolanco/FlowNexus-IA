@@ -114,6 +114,21 @@ jobs:
               }
           }
           EOF
+          # Work around an upstream Android Lint compiler crash in
+          # webview_flutter_android (JavaDocParser NoSuchMethodError).
+          # Flutter analysis, unit tests and release compilation remain enabled.
+          cat >> android/build.gradle.kts <<'EOF'
+
+          subprojects {
+              if (project.name == "webview_flutter_android") {
+                  tasks.configureEach {
+                      if (name.startsWith("lintVitalAnalyze")) {
+                          enabled = false
+                      }
+                  }
+              }
+          }
+          EOF
           manifest="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'services/conversation_store.dart';
 import 'services/local_brain.dart';
@@ -41,12 +42,15 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  static const bool _useWebView = true;
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _store = ConversationStore();
   final _brain = LocalBrain();
   final _globalKnowledge = GlobalKnowledgeService();
   final _pageResearch = ResearchPageService();
+  late final WebViewController _webController;
+  bool _webReady = false;
   final List<Map<String,String>> _messages = [];
   List<StoredConversation> _conversations = [];
   String _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
@@ -58,7 +62,27 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _researching = false;
 
   @override
-  void initState() { super.initState(); _initialize(); }
+  void initState() {
+    super.initState();
+    _webController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel('FlowNexusNative', onMessageReceived: _handleBridgeMessage)
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (_) {
+          _webReady = true;
+          _emitWebEvent({'type': 'ready', ..._webSnapshot()});
+        },
+        onNavigationRequest: (request) {
+          final uri = Uri.tryParse(request.url);
+          final allowed = uri != null && uri.scheme == 'https' &&
+              uri.host == 'darvispolanco.github.io' &&
+              uri.path.startsWith('/FlowNexus-IA/');
+          return allowed ? NavigationDecision.navigate : NavigationDecision.prevent;
+        },
+      ))
+      ..loadRequest(Uri.parse('https://darvispolanco.github.io/FlowNexus-IA/'));
+    _initialize();
+  }
 
   @override
   void dispose() {
@@ -82,7 +106,48 @@ class _ChatScreenState extends State<ChatScreen> {
       _modelPath = await _brain.loadBundledModel();
       _modelPath ??= await _brain.loadSavedModel();
     } catch (e) { _error = e.toString(); }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) {
+      setState(() => _loading = false);
+      _emitWebEvent({'type': 'runtime', ..._webSnapshot()});
+    }
+  }
+
+  Map<String, dynamic> _webSnapshot() => {
+    'bridgeVersion': 1,
+    'localInference': _brain.isLoaded,
+    'modelLoaded': _brain.isLoaded,
+    'researchAvailable': true,
+    'privateHistory': true,
+    'runtimeReady': !_loading,
+    'messages': _messages,
+    'status': _brain.isLoaded ? 'Motor neuronal local activo' : 'Cargando el modelo neuronal local',
+  };
+
+  Future<void> _emitWebEvent(Map<String, dynamic> event) async {
+    if (!_webReady) return;
+    try {
+      await _webController.runJavaScript('window.FlowNexusUI?.onNativeEvent(${jsonEncode(event)});');
+    } catch (_) {}
+  }
+
+  void _handleBridgeMessage(JavaScriptMessage message) {
+    if (message.message.length > 14000) return;
+    try {
+      final data = jsonDecode(message.message);
+      if (data is! Map<String, dynamic>) return;
+      final type = data['type'];
+      final id = data['id']?.toString() ?? '';
+      if (type == 'capabilities') {
+        _emitWebEvent({'type': 'capabilities', 'id': id, ..._webSnapshot()});
+      } else if (type == 'send') {
+        final text = data['text'];
+        if (text is! String || text.trim().isEmpty || text.length > 12000) {
+          _emitWebEvent({'type': 'error', 'id': id, 'message': 'Mensaje vacío o demasiado largo.'});
+          return;
+        }
+        _send(fromWeb: true, requestId: id, externalPrompt: text);
+      }
+    } catch (_) {}
   }
 
   Future<void> _save() async {
@@ -185,11 +250,16 @@ class _ChatScreenState extends State<ChatScreen> {
     return true;
   }
 
-  Future<void> _send() async {
+  Future<void> _send({bool fromWeb = false, String? requestId, String? externalPrompt}) async {
+    if (externalPrompt != null) _input.text = externalPrompt;
     final text = _input.text.trim();
-    if (text.isEmpty || _busy) return;
+    if (text.isEmpty || _busy) {
+      if (fromWeb) _emitWebEvent({'type': 'error', 'id': requestId, 'message': 'FlowNexus está ocupado o el mensaje está vacío.'});
+      return;
+    }
     if (!_brain.isLoaded) {
       setState(() => _error = 'Carga un modelo GGUF para activar el cerebro local. No se necesita API ni créditos.');
+      if (fromWeb) _emitWebEvent({'type': 'error', 'id': requestId, 'message': 'El modelo neuronal local todavía no está disponible.'});
       return;
     }
 
@@ -292,6 +362,7 @@ class _ChatScreenState extends State<ChatScreen> {
       await for (final token in _brain.answer(history)) {
         if (!mounted) return;
         setState(() => _messages.last['text'] = (_messages.last['text'] ?? '') + token);
+        if (fromWeb) _emitWebEvent({'type': 'token', 'id': requestId, 'token': token});
         _scrollToEnd();
       }
       await _save();
@@ -304,6 +375,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       if (mounted) {
         setState(() => _error = 'No se pudo completar la respuesta local: $e.$saveError');
+        if (fromWeb) _emitWebEvent({'type': 'error', 'id': requestId, 'message': 'No se pudo completar la respuesta local: $e'});
       }
     } finally {
       if (mounted) {
@@ -312,6 +384,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _researching = false;
         });
       }
+      if (fromWeb) _emitWebEvent({'type': 'complete', 'id': requestId, 'snapshot': _webSnapshot()});
     }
   }
 
@@ -389,7 +462,9 @@ class _ChatScreenState extends State<ChatScreen> {
         IconButton(tooltip:'Cargar modelo local',onPressed:_loadModel,icon:const Icon(Icons.psychology_alt_outlined)),
       ],
     ),
-    body:_loading?const Center(child:CircularProgressIndicator()):Column(children:[
+    body: _useWebView
+        ? WebViewWidget(controller: _webController)
+        : (_loading ? const Center(child:CircularProgressIndicator()) : Column(children:[
       if(_modelPath==null) MaterialBanner(
         content:const Text('El modelo neuronal integrado no se pudo cargar. Comprueba el espacio disponible o importa otro modelo GGUF compatible.'),
         leading:const Icon(Icons.memory),
@@ -437,7 +512,7 @@ class _ChatScreenState extends State<ChatScreen> {
           )),
         ]),
       )),
-    ]),
+    ])),
   );
 
   Widget _welcome()=>Center(child:Padding(
