@@ -28,37 +28,29 @@ class ContextMemory {
   }) {
     if (history.isEmpty) return const [];
     final queryTerms = _terms(query);
-    final candidates = <int>[];
-    final start = history.length > recentMessages
-        ? history.length - recentMessages
-        : 0;
-    final selected = <int>{};
-    for (var i = start; i < history.length; i++) {
-      selected.add(i);
-    }
-
+    final lastIndex = history.length - 1;
+    final selected = <int>{lastIndex};
     final scored = <({int index, double score, int length})>[];
-    for (var i = 0; i < start; i++) {
+
+    for (var i = 0; i < lastIndex; i++) {
       final message = history[i];
       if (message['role'] == 'system') continue;
-      final terms = _terms(message['text'] ?? '');
-      if (terms.isEmpty || queryTerms.isEmpty) continue;
+      final text = message['text'] ?? '';
+      if (text.trim().isEmpty) continue;
+      final terms = _terms(text);
       final overlap = terms.intersection(queryTerms).length;
-      if (overlap == 0) continue;
-      final coverage = overlap / queryTerms.length;
-      final density = overlap / terms.length;
-      final recency = i / history.length;
-      scored.add((
-        index: i,
-        score: coverage * 3 + density + recency * 0.15,
-        length: (message['text'] ?? '').length,
-      ));
+      final coverage = queryTerms.isEmpty ? 0.0 : overlap / queryTerms.length;
+      final density = terms.isEmpty ? 0.0 : overlap / terms.length;
+      final recency = (i + 1) / history.length;
+      final recentBonus = lastIndex - i <= recentMessages ? 0.12 : 0.0;
+      final score = coverage * 3 + density + recency * 0.15 + recentBonus;
+      if (score > 0) {
+        scored.add((index: i, score: score, length: text.length));
+      }
     }
+
     scored.sort((a, b) => b.score.compareTo(a.score));
-    var used = selected.fold<int>(
-      0,
-      (sum, i) => sum + (history[i]['text'] ?? '').length,
-    );
+    var used = 0;
     for (final item in scored) {
       if (used + item.length > maxCharacters) continue;
       selected.add(item.index);
