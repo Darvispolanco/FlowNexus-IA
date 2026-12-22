@@ -272,6 +272,10 @@ class _ChatScreenState extends State<ChatScreen> {
       _researching = researchRequested;
       _error = null;
     });
+    if (fromWeb) {
+      _emitWebEvent({'type': 'progress', 'id': requestId, 'stage': researchRequested ? 'research' : 'thinking',
+        'message': researchRequested ? 'Pensando… buscando información en la web.' : 'Pensando… preparando una respuesta.'});
+    }
 
     try {
       await _save();
@@ -281,6 +285,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final researchUrls = <String>[];
       final webEvidence = <String>[];
       if (researchRequested) {
+        if (fromWeb) _emitWebEvent({'type': 'progress', 'id': requestId, 'stage': 'search', 'message': 'Pensando… buscando fuentes relevantes.'});
         if (_globalKnowledge.isConfigured) {
           try {
             final shared = await _globalKnowledge.search(text);
@@ -296,6 +301,7 @@ class _ChatScreenState extends State<ChatScreen> {
         }
 
         try {
+          if (fromWeb) _emitWebEvent({'type': 'progress', 'id': requestId, 'stage': 'search', 'message': 'Pensando… recopilando resultados de búsqueda.'});
           final results = await const WebSearch().search(text);
           if (results.isNotEmpty) {
             researchUrls.addAll(results.map((s) => s.url));
@@ -324,6 +330,7 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         if (researchUrls.length >= 2) {
           try {
+            if (fromWeb) _emitWebEvent({'type': 'progress', 'id': requestId, 'stage': 'inspect', 'message': 'Pensando… leyendo y contrastando las fuentes.'});
             final inspected = await _pageResearch.inspect(text, researchUrls);
             if (inspected != null && inspected.sources.isNotEmpty) {
               researchParts.add(inspected.promptContext);
@@ -338,6 +345,8 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         if (mounted) setState(() => _researching = false);
       }
+      if (fromWeb) _emitWebEvent({'type': 'progress', 'id': requestId, 'stage': 'generation',
+        'message': 'Pensando… analizando la información y elaborando la respuesta.'});
 
       // El modelo local tiene una ventana pequeña: no mezclar páginas completas
       // ni mensajes de error con la pregunta. Priorizar fragmentos web relevantes.
@@ -374,7 +383,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       final history = modelHistory;
       try {
-      await for (final token in _brain.answer(history)) {
+      await for (final token in _brain.answer(history).timeout(const Duration(seconds: 90))) {
         if (!mounted) return;
         setState(() => _messages.last['text'] = (_messages.last['text'] ?? '') + token);
         if (fromWeb) _emitWebEvent({'type': 'token', 'id': requestId, 'token': token});
