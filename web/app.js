@@ -203,11 +203,27 @@ async function researchAnswer(question){
     }catch{}
   }
   const evidence=sources.length?sources:results;
-  const lines=evidence.slice(0,5).map((r,i)=>{
-    const excerpt=String(r.content||r.snippet||'').replace(/\\s+/g,' ').trim().slice(0,650);
-    return (i+1)+'. '+String(r.title||'Fuente')+'\\n'+excerpt+'\\n'+String(r.url||'');
-  });
-  return 'Resultados de investigación web (evidencia recuperada, no una respuesta sintetizada por el modelo):\\n\\n'+lines.join('\\n\\n')+'\\n\\nContrasta las fuentes antes de dar por confirmada la información.';
+  // Extrae pasajes relacionados con la pregunta; no presenta resultados como hechos verificados.
+  const words=value=>String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]{3,}/g)||[];
+  const stop=new Set(['que','cual','como','quien','quienes','donde','cuando','para','por','del','las','los','una','uno','con','son','the','what','how','sobre','explica','dime']);
+  const terms=[...new Set(words(q).filter(w=>!stop.has(w)))];
+  const score=value=>{const tokens=new Set(words(value));return terms.reduce((n,w)=>n+(tokens.has(w)?1:0),0);};
+  const seen=new Set();
+  const ranked=evidence.filter(r=>r&&typeof r.url==='string'&&/^https?:\\/\\//i.test(r.url)&&!/(^|\\.)wikipedia\\.org$/i.test(new URL(r.url).hostname)).map(r=>{
+    const content=String(r.content||r.snippet||'').replace(/\\s+/g,' ').trim();
+    const passages=content.split(/(?<=[.!?])\\s+/).filter(p=>p.length>=30&&p.length<=700);
+    const best=passages.map(p=>({p,n:score(p)})).sort((a,b)=>b.n-a.n)[0];
+    return {r,passage:best?.p||content.slice(0,400),rank:score(r.title||'')*2+(best?.n||0)};
+  }).filter(x=>x.rank>0).sort((a,b)=>b.rank-a.rank);
+  const selected=[];
+  for(const item of ranked){
+    const host=new URL(item.r.url).hostname.replace(/^www\\./,'');
+    if(seen.has(host)||!item.passage)continue;
+    seen.add(host);selected.push(item);
+    if(selected.length===3)break;
+  }
+  if(!selected.length)return 'No encontré evidencia suficientemente relacionada con la pregunta. Prueba a formularla de manera más específica.';
+  return 'Información localizada en fuentes web (extractos relevantes, no una respuesta verificada):\\n\\n'+selected.map(({r,passage},i)=>(i+1)+'. '+r.title+'\\n'+passage+'\\n'+r.url).join('\\n\\n');
 }
 
 // Registra conocimiento factual surgido de una conversación, sin transmitir el historial.
