@@ -2,7 +2,7 @@ name: FlowNexus Global Knowledge API Tests
 
 on:
   push:
-    branches: [main, feat/local-brain-foundation]
+    branches: [main, feat/local-brain-foundation, beta/neural-foundation]
     paths:
       - "server/**"
       - ".github/workflows/server-tests.yml"

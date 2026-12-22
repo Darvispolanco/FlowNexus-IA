@@ -41,6 +41,12 @@ académicas. Siguen pendientes la lectura y extracción profunda de páginas y t
 completos, compresión multimedia, aprendizaje controlado y pruebas en dispositivos físicos.
 
 
+
+
+## Aprendizaje conectado a las conversaciones
+
+Después de una respuesta sintetizada por el cerebro local, la interfaz web inicia en segundo plano una investigación de respaldo y, si encuentra al menos tres dominios independientes, envía al servicio central únicamente la pregunta actual, la respuesta y las URLs públicas. No envía el historial. Las consultas personales o sensibles se excluyen. El backend vuelve a inspeccionar las páginas y registra la propuesta en la biblioteca global. La publicación automática depende de `FLOWNEXUS_AUTO_PUBLISH`; permanece desactivada por defecto porque las puntuaciones de fuentes son heurísticas y no sustituyen una validación semántica. Este aprendizaje actualiza la memoria recuperable (RAG), no los pesos GGUF en tiempo real. El entrenamiento del modelo se realiza posteriormente por lotes con conocimiento aprobado y evaluación.
+
 ## Memoria global compartida
 
 El servicio central está en `server/`. Su API permite que todas las instalaciones consulten

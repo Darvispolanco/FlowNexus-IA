@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "FlowNexus AI",
+  "short_name": "FlowNexus",
+  "description": "Interfaz web de FlowNexus AI",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

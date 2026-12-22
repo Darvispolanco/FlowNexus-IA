@@ -1,0 +1,29 @@
+# FlowNexus API preview deployment on Render.
+# Free PostgreSQL is temporary (30 days) and has no backups; use a paid DB
+# before storing important shared knowledge or inviting real users.
+services:
+  - type: web
+    name: flownexus-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flownexus-db
+          property: connectionString
+      - key: FLOWNEXUS_ENV
+        value: production
+      - key: FLOWNEXUS_ADMIN_TOKEN
+        generateValue: true
+
+databases:
+  - name: flownexus-db
+    databaseName: flownexus
+    user: flownexus
+    plan: free
+    region: oregon

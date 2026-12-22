@@ -1,0 +1,33 @@
+name: FlowNexus Neural Dataset Validation
+
+on:
+  push:
+    branches: [beta/neural-foundation]
+    paths:
+      - "neural/**"
+      - ".github/workflows/neural-validation.yml"
+  pull_request:
+    paths:
+      - "neural/**"
+      - ".github/workflows/neural-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate example datasets
+        run: |
+          python neural/scripts/validate_dataset.py neural/data/train.example.jsonl
+          python neural/scripts/validate_dataset.py neural/data/bootstrap.example.jsonl
+      - name: Compile training scripts
+        run: python -m compileall -q neural/scripts
+      - name: Run dataset validator tests
+        run: PYTHONPATH=neural/scripts python -m unittest discover -s neural/tests -v

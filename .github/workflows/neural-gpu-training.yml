@@ -1,0 +1,103 @@
+name: FlowNexus Neural GPU Training and GGUF Export
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_path:
+        description: Corpus manual JSONL versionado en esta rama
+        required: true
+        default: neural/data/train.jsonl
+      use_global_knowledge:
+        description: Añadir conocimiento público aprobado del backend
+        required: true
+        type: boolean
+        default: false
+      epochs:
+        description: Número de épocas
+        required: true
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  train-evaluate-export:
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 720
+    env:
+      MANUAL_DATASET: ${{ inputs.dataset_path }}
+      DATASET_PATH: neural/data/prepared-training.jsonl
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: beta/neural-foundation
+
+      - name: Set up Python
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r neural/requirements.txt
+
+      - name: Import approved global knowledge
+        if: ${{ inputs.use_global_knowledge }}
+        env:
+          FLOWNEXUS_API_URL: ${{ vars.FLOWNEXUS_API_URL }}
+          FLOWNEXUS_ADMIN_TOKEN: ${{ secrets.FLOWNEXUS_ADMIN_TOKEN }}
+        run: |
+          . .venv/bin/activate
+          python neural/scripts/import_global_knowledge.py neural/data/global-approved.jsonl
+
+      - name: Build and validate progressive corpus
+        run: |
+          . .venv/bin/activate
+          nvidia-smi
+          INPUTS=("$MANUAL_DATASET")
+          if [ "${{ inputs.use_global_knowledge }}" = "true" ]; then
+            INPUTS+=("neural/data/global-approved.jsonl")
+          fi
+          python neural/scripts/prepare_corpus.py --output "$DATASET_PATH" "${INPUTS[@]}"
+          python neural/scripts/validate_dataset.py "$DATASET_PATH"
+
+      - name: Train LoRA adapter
+        run: |
+          . .venv/bin/activate
+          python neural/scripts/train_lora.py             --dataset "$DATASET_PATH"             --output neural/outputs/flownexus-neural-beta             --epochs "${{ inputs.epochs }}"             --min-examples 1
+
+      - name: Evaluate base and adapted model
+        run: |
+          . .venv/bin/activate
+          mkdir -p neural/reports
+          python neural/scripts/evaluate_model.py --output neural/reports/base.json
+          python neural/scripts/evaluate_model.py             --adapter neural/outputs/flownexus-neural-beta/adapter-final             --output neural/reports/adapted.json
+
+      - name: Merge LoRA adapter
+        run: |
+          . .venv/bin/activate
+          python neural/scripts/merge_adapter.py             --adapter neural/outputs/flownexus-neural-beta/adapter-final             --output neural/exports/hf-merged
+
+      - name: Build pinned llama.cpp converter
+        run: |
+          git clone --depth 1 --branch b5046 https://github.com/ggml-org/llama.cpp.git neural/llama.cpp
+          cmake -S neural/llama.cpp -B neural/llama.cpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build neural/llama.cpp/build --config Release -j2 --target llama-quantize
+
+      - name: Convert and quantize GGUF
+        run: |
+          . .venv/bin/activate
+          mkdir -p neural/exports
+          python neural/llama.cpp/convert_hf_to_gguf.py             neural/exports/hf-merged             --outfile neural/exports/flownexus-neural-f16.gguf --outtype f16
+          neural/llama.cpp/build/bin/llama-quantize             neural/exports/flownexus-neural-f16.gguf             neural/exports/flownexus-neural-q4_k_m.gguf Q4_K_M
+          sha256sum neural/exports/flownexus-neural-q4_k_m.gguf > neural/exports/SHA256SUMS
+
+      - name: Upload model, adapter and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: flownexus-neural-training-${{ github.run_number }}
+          path: |
+            neural/outputs/flownexus-neural-beta/adapter-final/
+            neural/reports/
+            neural/exports/flownexus-neural-q4_k_m.gguf
+            neural/exports/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
