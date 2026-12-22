@@ -8,7 +8,6 @@ import 'services/context_memory.dart';
 import 'services/local_brain.dart';
 import 'services/research_dialog.dart';
 import 'services/research_source.dart';
-import 'services/wikipedia_research.dart';
 import 'services/web_search.dart';
 import 'services/crossref_research.dart';
 import 'services/global_knowledge.dart';
@@ -310,19 +309,6 @@ class _ChatScreenState extends State<ChatScreen> {
           researchParts.add('El buscador web general no estuvo disponible.');
         }
 
-        try {
-          final sources = await const WikipediaResearch().search(text);
-          if (sources.isNotEmpty) {
-            researchUrls.addAll(sources.map((s) => s.url));
-            webEvidence.addAll(sources.map((s) => s.promptCitation));
-            researchParts.add(
-              'FUENTES ENCICLOPÉDICAS (Wikipedia):\n${sources.map((s) => s.promptCitation).join('\n\n')}',
-            );
-          }
-        } catch (_) {
-          researchParts.add('La consulta a Wikipedia no estuvo disponible.');
-        }
-
         if (_needsAcademicResearch(text)) {
           try {
             final academic = await const CrossrefResearch().search(text);
@@ -353,7 +339,14 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted) setState(() => _researching = false);
       }
 
-      final researchContext = researchParts.join('\n\n');
+      // El modelo local tiene una ventana pequeña: no mezclar páginas completas
+      // ni mensajes de error con la pregunta. Priorizar fragmentos web relevantes.
+      final evidence = webEvidence.take(3).map((item) =>
+        item.length > 350 ? '${item.substring(0, 350)}…' : item).join('\n\n');
+      final researchContext = [
+        if (evidence.isNotEmpty) 'FUENTES WEB RECUPERADAS (fragmentos, no hechos verificados):\n$evidence',
+        if (evidence.isEmpty && researchRequested) 'No se recuperaron fuentes web útiles. Indica la limitación y no inventes datos.',
+      ].join('\n\n');
       if (!mounted) return;
       setState(() => _messages.add({'role': 'assistant', 'text': ''}));
       final systemPrompt = [
